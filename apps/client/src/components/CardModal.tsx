@@ -80,12 +80,14 @@ export function CardModal() {
         )}
 
         {/* OK button */}
-        <button
-          className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg transition"
-          onClick={closeModal}
-        >
-          OK
-        </button>
+        <div className="flex justify-end">
+          <button
+            className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg transition"
+            onClick={closeModal}
+          >
+            OK
+          </button>
+        </div>
       </div>
     </Modal>
   );

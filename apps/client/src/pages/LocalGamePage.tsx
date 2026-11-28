@@ -11,14 +11,22 @@ import { GameLogModal } from '../components/GameLogModal.js';
 import { PropertyManager } from '../components/PropertyManager.js';
 import { TradePanel } from '../components/TradePanel.js';
 import { SettingsModal } from '../components/SettingsModal.js';
+import { GameLogFeed } from '../components/GameLogFeed.js';
+import {
+  GameHeader,
+  GameLayout,
+  Panel,
+  PlayerDot,
+  WinnerOverlay,
+  type GameTab,
+} from '../components/GameLayout.js';
+import { formatMoney, phaseLabel } from '../lib/ui.js';
 
 export function LocalGamePage() {
   const navigate = useNavigate();
   const game = useLocalGameStore((s) => s.game);
   const phase = useLocalGameStore((s) => s.phase);
   const lastRoll = useLocalGameStore((s) => s.lastRoll);
-  const lastDrawnCard = useLocalGameStore((s) => s.lastDrawnCard);
-  const activeModal = useLocalGameStore((s) => s.activeModal);
   const animation = useLocalGameStore((s) => s.animation);
 
   const rollDice = useLocalGameStore((s) => s.rollDice);
@@ -40,18 +48,11 @@ export function LocalGamePage() {
     }
   }, [phase, game, navigate]);
 
-  // Auto-open card modal when a card is drawn
-  useEffect(() => {
-    if (lastDrawnCard && activeModal !== 'card') {
-      openModal('card');
-    }
-  }, [lastDrawnCard, activeModal, openModal]);
-
   if (!game) return null;
 
   const currentTurn = game.currentTurn;
   const currentPlayer = currentTurn
-    ? game.players.find((p) => p.id === currentTurn.playerId)
+    ? game.players.find((player) => player.id === currentTurn.playerId) ?? null
     : null;
   const currentPhase = currentTurn?.phase;
   const canRoll = currentPhase === 'waiting-to-roll' && !animation.isRolling && !animation.isMoving;
@@ -59,8 +60,10 @@ export function LocalGamePage() {
   const isDecidingBuy = currentPhase === 'deciding-buy';
   const isDecidingTax = currentPhase === 'deciding-tax';
   const isJailOptions = currentPhase === 'jail-options';
-  const gameOver = !!game.winnerId;
   const isAnimating = animation.isRolling || animation.isMoving;
+  const winner = game.winnerId ? game.players.find((player) => player.id === game.winnerId) ?? null : null;
+  const pendingTradeForActive =
+    game.tradeOffer && game.tradeOffer.toPlayerId === currentTurn?.playerId ? 1 : 0;
 
   function handleRoll() {
     rollDice();
@@ -79,244 +82,321 @@ export function LocalGamePage() {
     openModal('property-detail', { tileId });
   }
 
+  function turnHint(): string {
+    switch (currentPhase) {
+      case 'deciding-buy':
+        return 'Buy this property or decline to leave it unowned.';
+      case 'deciding-tax':
+        return 'Choose the flat fee or pay 10% of your cash.';
+      case 'jail-options':
+        return 'Pay the fine, use a jail card, or roll for doubles.';
+      case 'optional-actions':
+        return 'Build, mortgage or trade — then end your turn.';
+      case 'end-turn':
+        return 'End your turn when you are ready.';
+      default:
+        return 'Roll to begin your turn.';
+    }
+  }
+
+  const activeTurnSummary = currentPlayer ? (
+    <div className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/15 bg-slate-800">
+        <PlayerDot color={currentPlayer.color} size={15} glow />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-[8.5px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+          Current turn
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="truncate text-sm font-semibold text-white">{currentPlayer.name}</span>
+          {currentPlayer.inJail && (
+            <span className="rounded bg-orange-400/10 px-1.5 py-0.5 text-[9px] font-medium text-orange-300">
+              In jail
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="text-right">
+        <div className="text-[8.5px] font-semibold uppercase tracking-[0.16em] text-slate-500">Cash</div>
+        <div className="font-mono text-sm font-semibold text-emerald-300 tabular-nums">
+          {formatMoney(currentPlayer.money)}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  const actionButtons = (
+    <div className="space-y-2">
+      {isDecidingTax && (
+        <>
+          <button className="btn-primary w-full" onClick={payTaxFlat}>
+            Pay $200 flat
+          </button>
+          <button className="btn-gold w-full" onClick={payTaxPercentage}>
+            Pay 10% ({formatMoney(Math.floor((currentPlayer?.money ?? 0) * 0.1))})
+          </button>
+        </>
+      )}
+
+      {isDecidingBuy && (
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn-secondary w-full" onClick={passAuction}>
+            Decline
+          </button>
+          <button className="btn-primary w-full" onClick={buyProperty}>
+            Buy property
+          </button>
+        </div>
+      )}
+
+      {isJailOptions && (
+        <>
+          <button className="btn-gold w-full" onClick={payJailFine}>
+            Pay $50 fine
+          </button>
+          <button
+            className="btn-secondary w-full"
+            onClick={useJailCard}
+            disabled={(currentPlayer?.getOutOfJailCards ?? 0) <= 0}
+          >
+            Use jail card
+          </button>
+          <button className="btn-blue w-full" onClick={rollForJail}>
+            Roll for doubles
+          </button>
+        </>
+      )}
+
+      {canEndTurn && (
+        <button className="btn-blue w-full" onClick={handleEndTurnClick}>
+          End turn
+        </button>
+      )}
+    </div>
+  );
+
+  const tableActions = (
+    <div className="grid grid-cols-2 gap-2">
+      <button className="btn-secondary px-2.5 py-2.5 text-xs" onClick={() => openModal('manage-properties')}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1" />
+        </svg>
+        Manage
+      </button>
+      <button
+        className="btn-secondary relative px-2.5 py-2.5 text-xs"
+        onClick={() => openModal('trade')}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M7 16V4M7 4 3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4" />
+        </svg>
+        Trade
+        {pendingTradeForActive > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red-500 text-[9px] font-bold text-white shadow-lg">
+            1
+          </span>
+        )}
+      </button>
+    </div>
+  );
+
+  const turnPanel = (
+    <Panel
+      title="Turn & Dice"
+      action={
+        <span className="rounded-full border border-amber-300/15 bg-amber-300/[0.07] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-amber-200/90">
+          {phaseLabel(currentPhase)}
+        </span>
+      }
+      className="shrink-0"
+      bodyClassName="space-y-3 p-3.5"
+    >
+      {activeTurnSummary}
+      {currentPhase === 'waiting-to-roll' && !isAnimating && currentPlayer && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-300/15 bg-amber-300/[0.055] px-2.5 py-2 text-[10.5px] text-amber-200/90">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 12h16M14 6l6 6-6 6" />
+          </svg>
+          <span>
+            Pass the device to <strong className="font-semibold text-amber-100">{currentPlayer.name}</strong>
+          </span>
+        </div>
+      )}
+      <DiceRollDisplay
+        roll={lastRoll}
+        rolling={animation.isRolling}
+        onRoll={handleRoll}
+        canRoll={canRoll}
+        phase={currentPhase ?? ''}
+        hint={turnHint()}
+      />
+      {actionButtons}
+      <div className="h-px bg-white/[0.06]" />
+      {tableActions}
+    </Panel>
+  );
+
+  const playersPanel = (
+    <Panel
+      title={
+        <div className="flex items-center gap-2">
+          <h2 className="ui-panel-title">Players</h2>
+          <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] text-slate-400">
+            {game.players.filter((player) => !player.bankrupt).length}
+          </span>
+        </div>
+      }
+      className="min-h-[158px] flex-1"
+      bodyClassName="ui-scroll min-h-0 flex-1 overflow-y-auto p-2.5"
+    >
+      <PlayerList players={game.players} currentTurn={currentTurn} playerId={null} />
+    </Panel>
+  );
+
+  const logPanel = (
+    <Panel
+      title="Game Log"
+      action={
+        <button className="ui-panel-action" onClick={() => openModal('game-log')}>
+          Full log
+        </button>
+      }
+      className="min-h-[220px] flex-1"
+      bodyClassName="flex min-h-0 flex-1 flex-col p-0"
+    >
+      <GameLogFeed logs={game.logs} className="min-h-0 flex-1" />
+    </Panel>
+  );
+
+  const statusPanel = (
+    <Panel title="Table Status" bodyClassName="space-y-2 p-3">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] text-slate-500">Houses in bank</span>
+        <span className="font-mono text-[11px] font-semibold text-slate-200 tabular-nums">{game.housesRemaining}</span>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] text-slate-500">Hotels in bank</span>
+        <span className="font-mono text-[11px] font-semibold text-slate-200 tabular-nums">{game.hotelsRemaining}</span>
+      </div>
+      {game.settings.freeParkingJackpot && (
+        <div className="flex items-center justify-between rounded-lg border border-emerald-300/10 bg-emerald-300/[0.055] px-2 py-1.5">
+          <span className="text-[11px] text-emerald-200/80">Free Parking pot</span>
+          <span className="font-mono text-[11px] font-semibold text-emerald-300 tabular-nums">
+            {formatMoney(game.freeParkingMoney)}
+          </span>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-1.5 pt-1">
+        <span className="ui-chip">{game.settings.doubleMoneyOnGo ? 'Double on GO' : 'Standard GO'}</span>
+        <span className="ui-chip">{game.settings.noAuctions ? 'No auctions' : 'Auctions on'}</span>
+      </div>
+    </Panel>
+  );
+
+  const playTabContent = (
+    <div className="ui-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5">
+      {activeTurnSummary}
+      {currentPhase === 'waiting-to-roll' && !isAnimating && currentPlayer && (
+        <div className="rounded-lg border border-amber-300/15 bg-amber-300/[0.055] px-2.5 py-2 text-[10.5px] text-amber-200/90">
+          Pass the device to <strong className="font-semibold text-amber-100">{currentPlayer.name}</strong>
+        </div>
+      )}
+      <DiceRollDisplay
+        roll={lastRoll}
+        rolling={animation.isRolling}
+        onRoll={handleRoll}
+        canRoll={canRoll}
+        phase={currentPhase ?? ''}
+        hint={turnHint()}
+      />
+      {actionButtons}
+      <div className="h-px bg-white/[0.06]" />
+      {tableActions}
+    </div>
+  );
+
+  const tabs: GameTab[] = [
+    { id: 'play', label: 'Play', icon: 'dice', badge: pendingTradeForActive, content: playTabContent },
+    {
+      id: 'players',
+      label: 'Players',
+      icon: 'players',
+      content: (
+        <div className="ui-scroll min-h-0 flex-1 overflow-y-auto pr-0.5">
+          <PlayerList players={game.players} currentTurn={currentTurn} playerId={null} />
+        </div>
+      ),
+    },
+    {
+      id: 'log',
+      label: 'Log',
+      icon: 'log',
+      content: (
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+          <GameLogFeed logs={game.logs} className="min-h-0 flex-1" />
+          <button className="btn-secondary shrink-0 py-2 text-xs" onClick={() => openModal('game-log')}>
+            Open full log & filters
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  const boardStage = (
+    <div className="relative h-full w-full">
+      <Board
+        tiles={game.tiles}
+        players={game.players}
+        currentPlayerId={currentTurn?.playerId ?? null}
+        onTileClick={handleTileClick}
+        animation={animation}
+      />
+      {isAnimating && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center">
+          <span className="rounded-full border border-amber-300/20 bg-slate-950/85 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-200 shadow-xl backdrop-blur">
+            {animation.isRolling ? 'Rolling dice…' : 'Moving…'}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="h-screen bg-gray-900 flex flex-col overflow-hidden">
-      {/* Winner banner */}
-      {game.winnerId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-          <div className="bg-gray-800 rounded-2xl p-10 text-center shadow-2xl">
-            <div className="text-4xl mb-2">🏆</div>
-            <h2 className="text-3xl font-bold text-yellow-400 mb-2">
-              {game.players.find((p) => p.id === game.winnerId)?.name} Wins!
-            </h2>
-            <button
-              className="mt-6 bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-8 rounded-lg transition"
-              onClick={handleLeave}
-            >
-              Back to Menu
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Fixed top bar */}
-      <div className="flex-shrink-0 bg-gray-800 border-b border-gray-700 px-4 py-3 z-10">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-4 h-4 rounded-full flex-shrink-0"
-              style={{ backgroundColor: currentPlayer?.color ?? 'gray' }}
-            />
-            <div>
-              <div className="text-[10px] text-gray-400 leading-none">Current Turn</div>
-              <div className="text-lg font-bold leading-tight">{currentPlayer?.name ?? '—'}</div>
-            </div>
-          </div>
-
-          <div className="text-center hidden sm:block">
-            <div className="text-[10px] text-gray-400 leading-none">Phase</div>
-            <div className="text-xs font-medium text-yellow-400">{currentPhase}</div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Settings */}
-            <button
-              className="text-gray-400 hover:text-white text-xs transition px-2 py-1.5 rounded hover:bg-gray-700"
-              onClick={() => openModal('settings')}
-            >
-              ⚙️
-            </button>
-            {/* Log button */}
-            <button
-              className="text-gray-400 hover:text-white text-xs transition px-2 py-1.5 rounded hover:bg-gray-700"
-              onClick={() => openModal('game-log')}
-            >
-              📋 Log
-            </button>
-            <button
-              className="text-gray-500 hover:text-white text-xs transition px-2 py-1.5 rounded hover:bg-gray-700"
-              onClick={handleLeave}
-            >
-              Leave
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Scrollable content area */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 p-4">
-          {/* Main area */}
-          <div className="space-y-4">
-            {/* Board */}
-            <div className="flex justify-center">
-              <Board
-                tiles={game.tiles}
-                players={game.players}
-                currentPlayerId={currentTurn?.playerId ?? null}
-                onTileClick={handleTileClick}
-                animation={animation}
-              />
-            </div>
-
-            {/* Hot-seat pass notification */}
-            {currentTurn && !canRoll && !isJailOptions && currentPhase !== 'deciding-buy' && !isAnimating && (
-              <div className="bg-gray-800 rounded-lg p-3 text-center text-sm text-yellow-400">
-                Pass to <strong>{currentPlayer?.name}</strong>
-              </div>
-            )}
-
-            {/* Animating indicator */}
-            {isAnimating && (
-              <div className="bg-gray-800 rounded-lg p-3 text-center text-sm text-yellow-400 animate-pulse">
-                {animation.isRolling ? 'Rolling dice...' : 'Moving...'}
-              </div>
-            )}
-          </div>
-
-          {/* Sidebar */}
-          <div className="space-y-4">
-            <div className="bg-gray-800 rounded-lg p-4">
-              <PlayerList
-                players={game.players}
-                currentTurn={currentTurn}
-                playerId={null}
-              />
-            </div>
-
-            {/* Mini game log in sidebar */}
-            <div className="bg-gray-800 rounded-lg p-4">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">Game Log</h3>
-                <button
-                  className="text-xs text-green-400 hover:text-green-300 transition"
-                  onClick={() => openModal('game-log')}
-                >
-                  View All
-                </button>
-              </div>
-              <div className="space-y-1 max-h-40 overflow-y-auto">
-                {game.logs.slice(-15).reverse().map((log) => (
-                  <div key={log.id} className="text-xs text-gray-400">
-                    {log.message}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Fixed bottom action bar */}
-      {!gameOver && (
-        <div className="flex-shrink-0 bg-gray-800 border-t border-gray-700 px-4 py-3 z-10">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-3">
-            {/* Dice + Roll */}
-            <DiceRollDisplay
-              roll={lastRoll}
-              rolling={animation.isRolling}
-              onRoll={handleRoll}
-              canRoll={canRoll}
-              phase={currentPhase ?? ''}
-            />
-
-            {/* Income Tax choice */}
-            {isDecidingTax && (
-              <>
-                <button
-                  className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition text-sm"
-                  onClick={payTaxFlat}
-                >
-                  Pay $200 Flat
-                </button>
-                <button
-                  className="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold py-2 px-4 rounded-lg transition text-sm"
-                  onClick={payTaxPercentage}
-                >
-                  Pay 10% (${Math.floor((currentPlayer?.money ?? 0) * 0.1)})
-                </button>
-              </>
-            )}
-
-            {/* Buy / Pass buttons */}
-            {isDecidingBuy && (
-              <>
-                <button
-                  className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition text-sm"
-                  onClick={buyProperty}
-                >
-                  Buy Property
-                </button>
-                <button
-                  className="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded-lg transition text-sm"
-                  onClick={passAuction}
-                >
-                  Pass on Property
-                </button>
-              </>
-            )}
-
-            {/* Jail options */}
-            {isJailOptions && (
-              <>
-                <button
-                  className="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold py-2 px-4 rounded-lg transition text-sm"
-                  onClick={payJailFine}
-                >
-                  Pay $50 Fine
-                </button>
-                <button
-                  className="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-lg transition text-sm"
-                  onClick={useJailCard}
-                  disabled={(currentPlayer?.getOutOfJailCards ?? 0) <= 0}
-                >
-                  Use Jail Card
-                </button>
-                <button
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition text-sm"
-                  onClick={rollForJail}
-                >
-                  Roll for Doubles
-                </button>
-              </>
-            )}
-
-            {/* Spacer */}
-            <div className="flex-1" />
-
-            {/* Manage Properties + Trade — always visible */}
-            <button
-              className="bg-gray-700 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg transition text-sm flex items-center gap-2"
-              onClick={() => openModal('manage-properties')}
-            >
-              🏠 Manage
-            </button>
-            <div className="relative">
-              <button
-                className="bg-gray-700 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg transition text-sm flex items-center gap-2"
-                onClick={() => openModal('trade')}
-              >
-                🔄 Trade
-              </button>
-              {game.tradeOffer && game.tradeOffer.toPlayerId === currentTurn?.playerId && (
-                <div className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-[10px] font-bold text-white animate-pulse shadow-lg">
-                  1
-                </div>
-              )}
-            </div>
-
-            {/* End Turn */}
-            {canEndTurn && (
-              <button
-                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-5 rounded-lg transition text-sm"
-                onClick={handleEndTurnClick}
-              >
-                End Turn
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+    <>
+      <GameLayout
+        notices={winner ? <WinnerOverlay winner={winner} onLeave={handleLeave} /> : null}
+        header={
+          <GameHeader
+            modeLabel="Local hot-seat"
+            currentPlayer={currentPlayer}
+            phase={currentPhase ?? null}
+            statusItems={[
+              ...(game.settings.freeParkingJackpot
+                ? [{ label: 'Free parking', value: formatMoney(game.freeParkingMoney), tone: 'emerald' as const }]
+                : []),
+              { label: 'Bank', value: `${game.housesRemaining}H / ${game.hotelsRemaining}H`, tone: 'default' as const },
+            ]}
+            onSettings={() => openModal('settings')}
+            onLeave={handleLeave}
+            leaveLabel="Leave"
+          />
+        }
+        board={boardStage}
+        left={
+          <>
+            {logPanel}
+            {statusPanel}
+          </>
+        }
+        right={
+          <>
+            {playersPanel}
+            {turnPanel}
+          </>
+        }
+        tabs={tabs}
+      />
 
       {/* Modals */}
       <PropertyDetailModal />
@@ -326,6 +406,6 @@ export function LocalGamePage() {
       <PropertyManager />
       <TradePanel />
       <SettingsModal />
-    </div>
+    </>
   );
 }

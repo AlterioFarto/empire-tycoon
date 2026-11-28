@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import type { Tile, Player, PropertyTile, RailroadTile, UtilityTile } from '@monopoly/shared';
+import { movementDuration, PLAYER_COLORS } from '../lib/ui.js';
 
 interface BoardProps {
   tiles: Tile[];
@@ -11,6 +12,7 @@ interface BoardProps {
     moveFrom: number;
     moveTo: number;
     movePlayerId: string | null;
+    direction?: 'forward' | 'backward';
   };
 }
 
@@ -35,17 +37,6 @@ const COLOR_GRADIENTS: Record<string, string[]> = {
   yellow: ['#a16207', '#eab308', '#fef9c3'],
   green: ['#15803d', '#22c55e', '#dcfce7'],
   'dark-blue': ['#1e3a8a', '#3b82f6', '#dbeafe'],
-};
-
-const PLAYER_COLORS: Record<string, string> = {
-  red: '#EF4444',
-  blue: '#3B82F6',
-  green: '#22C55E',
-  yellow: '#EAB308',
-  orange: '#F97316',
-  purple: '#A855F7',
-  pink: '#EC4899',
-  teal: '#14B8A6',
 };
 
 // 13×13 grid: corners span 2 cells, side tiles span 1 cell
@@ -153,10 +144,10 @@ export function Board({ tiles, players, currentPlayerId, onTileClick, animation 
 
   return (
     <div
-      className="relative w-full max-w-[700px] aspect-square overflow-hidden p-[1%] select-none rounded-[16px] border-[5px] border-[#3a2c1f]"
+      className="board-container relative h-full w-full select-none overflow-hidden rounded-[clamp(10px,1.5cqw,20px)] border-[3px] border-[#3a2c1f] p-[1%] sm:border-4"
       style={{
-        background: 'radial-gradient(circle at center, #1e1b18 0%, #0f0c0a 100%)',
-        boxShadow: '0 25px 50px -12px rgba(0,0,0,0.8), inset 0 0 100px rgba(0,0,0,0.6)',
+        background: 'radial-gradient(circle at center, #201c18 0%, #0f0c0a 100%)',
+        boxShadow: '0 30px 60px -18px rgba(0,0,0,0.9), inset 0 0 100px rgba(0,0,0,0.55)',
       }}
     >
       {/* Wooden Table Inlay Border */}
@@ -202,11 +193,11 @@ export function Board({ tiles, players, currentPlayerId, onTileClick, animation 
           <div className="absolute inset-[8%] border border-[#d2c29d] opacity-30 rotate-45 pointer-events-none" />
 
           {/* Luxury Wood Banner Header */}
-          <div className="relative z-10 text-center px-4 py-2 mt-[-5%] mb-4 max-w-[90%]">
+          <div className="relative z-10 mt-[-4%] mb-[3%] max-w-[92%] px-3 py-1 text-center">
             <h1
-              className="font-serif font-black tracking-[0.25em] text-[#1a1c23] drop-shadow-md uppercase"
+              className="font-serif font-black uppercase tracking-[0.22em] text-[#1a1c23] drop-shadow-md"
               style={{
-                fontSize: 'clamp(18px, 4.5vw, 42px)',
+                fontSize: 'clamp(14px, 4.1cqw, 48px)',
                 background: 'linear-gradient(135deg, #2c1d11 0%, #000000 100%)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
@@ -214,44 +205,56 @@ export function Board({ tiles, players, currentPlayerId, onTileClick, animation 
             >
               EMPIRE TYCOON
             </h1>
-            <div className="h-[2px] w-[60%] mx-auto bg-gradient-to-r from-transparent via-[#bfa46f] to-transparent my-1" />
+            <div className="mx-auto my-[1%] h-px w-[62%] bg-gradient-to-r from-transparent via-[#bfa46f] to-transparent" />
             <div
-              className="text-[10px] font-semibold tracking-widest text-[#7c6244] uppercase"
-              style={{ fontSize: 'clamp(7px, 1.2vw, 11px)' }}
+              className="font-semibold uppercase tracking-[0.28em] text-[#867055]"
+              style={{ fontSize: 'clamp(5px, 1.05cqw, 12px)' }}
             >
               The Luxury Monopoly Experience
             </div>
           </div>
 
           {/* Cards Decks visual presentation */}
-          <div className="flex gap-12 mt-2 w-full justify-center px-6">
+          <div
+            className="mt-[1%] flex w-full justify-center px-[6%]"
+            style={{ gap: 'clamp(10px, 4.5cqw, 52px)' }}
+          >
             {/* Chance Deck Slot */}
-            <div className="relative w-[75px] aspect-[2.5/3.5] rounded-md border border-[#dbb26b] bg-gradient-to-br from-[#b45309] to-[#78350f] shadow-lg flex flex-col items-center justify-center -rotate-12 pointer-events-auto cursor-help opacity-90 hover:opacity-100 transition-all hover:-translate-y-1">
-              <div className="absolute inset-1 border border-[rgba(255,255,255,0.25)] rounded-[4px] flex flex-col items-center justify-center">
-                <span className="text-3xl font-bold text-amber-100 drop-shadow">?</span>
-                <span className="text-[7px] font-semibold text-amber-200 uppercase tracking-widest mt-1">CHANCE</span>
+            <div
+              className="relative flex aspect-[2.5/3.5] -rotate-12 flex-col items-center justify-center rounded-md border border-[#dbb26b] bg-gradient-to-br from-[#b45309] to-[#78350f] opacity-95 shadow-lg transition-transform duration-300 hover:-translate-y-1"
+              style={{ width: 'clamp(30px, 8.5cqw, 86px)' }}
+            >
+              <div className="absolute inset-[5%] flex flex-col items-center justify-center rounded-[4px] border border-[rgba(255,255,255,0.25)]">
+                <span className="font-bold text-amber-100 drop-shadow" style={{ fontSize: 'clamp(14px, 3.2cqw, 34px)' }}>?</span>
+                <span className="mt-[6%] font-semibold uppercase tracking-[0.2em] text-amber-200" style={{ fontSize: 'clamp(4px, 0.75cqw, 8px)' }}>CHANCE</span>
               </div>
-              <div className="absolute bottom-1 right-1 text-[8px] text-[rgba(255,255,255,0.15)]">★</div>
+              <div className="absolute bottom-1 right-1 text-[rgba(255,255,255,0.15)]" style={{ fontSize: 'clamp(5px, 0.9cqw, 9px)' }}>★</div>
             </div>
 
             {/* Community Chest Deck Slot */}
-            <div className="relative w-[75px] aspect-[2.5/3.5] rounded-md border border-[#7bb3ff] bg-gradient-to-br from-[#1e40af] to-[#0f172a] shadow-lg flex flex-col items-center justify-center rotate-12 pointer-events-auto cursor-help opacity-90 hover:opacity-100 transition-all hover:-translate-y-1">
-              <div className="absolute inset-1 border border-[rgba(255,255,255,0.25)] rounded-[4px] flex flex-col items-center justify-center">
-                <span className="text-2xl font-bold text-indigo-100 drop-shadow">✉</span>
-                <span className="text-[6.5px] font-semibold text-indigo-200 uppercase tracking-widest mt-1.5">CHEST</span>
+            <div
+              className="relative flex aspect-[2.5/3.5] rotate-12 flex-col items-center justify-center rounded-md border border-[#7bb3ff] bg-gradient-to-br from-[#1e40af] to-[#0f172a] opacity-95 shadow-lg transition-transform duration-300 hover:-translate-y-1"
+              style={{ width: 'clamp(30px, 8.5cqw, 86px)' }}
+            >
+              <div className="absolute inset-[5%] flex flex-col items-center justify-center rounded-[4px] border border-[rgba(255,255,255,0.25)]">
+                <span className="font-bold text-indigo-100 drop-shadow" style={{ fontSize: 'clamp(12px, 2.8cqw, 30px)' }}>✉</span>
+                <span className="mt-[6%] font-semibold uppercase tracking-[0.2em] text-indigo-200" style={{ fontSize: 'clamp(4px, 0.72cqw, 8px)' }}>CHEST</span>
               </div>
-              <div className="absolute bottom-1 left-1 text-[8px] text-[rgba(255,255,255,0.15)]">★</div>
+              <div className="absolute bottom-1 left-1 text-[rgba(255,255,255,0.15)]" style={{ fontSize: 'clamp(5px, 0.9cqw, 9px)' }}>★</div>
             </div>
           </div>
 
           {/* Current Action Display Banner */}
           {activePlayer && (
-            <div className="mt-8 px-4 py-1.5 rounded-full bg-[#1e293b] border border-[#d2c29d]/30 text-white shadow-md flex items-center gap-2 max-w-[85%]">
-              <div 
-                className="w-2.5 h-2.5 rounded-full animate-ping"
+            <div
+              className="mt-[5%] flex max-w-[86%] items-center gap-2 rounded-full border border-[#d2c29d]/30 bg-[#1e293b] px-3 py-1 text-white shadow-md"
+              style={{ fontSize: 'clamp(6px, 1.05cqw, 12px)' }}
+            >
+              <div
+                className="h-2 w-2 shrink-0 animate-ping rounded-full"
                 style={{ backgroundColor: PLAYER_COLORS[activePlayer.color] }}
               />
-              <span className="text-[9.5px] tracking-wide font-medium text-gray-200">
+              <span className="truncate font-medium tracking-wide text-gray-200">
                 Turn: <strong style={{ color: PLAYER_COLORS[activePlayer.color] }}>{activePlayer.name}</strong>
               </span>
             </div>
@@ -283,6 +286,7 @@ export function Board({ tiles, players, currentPlayerId, onTileClick, animation 
             fromPosition={animation.moveFrom}
             toPosition={animation.moveTo}
             players={players}
+            direction={animation.direction}
           />
         )}
       </div>
@@ -327,7 +331,7 @@ function TileView({
     display: 'flex',
     flexDirection: 'column',
     overflow: 'hidden',
-    borderRadius: corner ? '4px' : '0px',
+    borderRadius: corner ? 'clamp(3px, 0.55cqw, 9px)' : '0px',
     border: isCurrentPlayerOnThisTile
       ? '2.5px solid #fbbf24'
       : corner
@@ -350,20 +354,33 @@ function TileView({
     const cs = CORNER_STYLES[index] ?? {};
     return (
       <motion.div
-        whileHover={{ scale: 1.02, zIndex: 12 }}
+        whileHover={{ scale: 1.015, zIndex: 12 }}
         style={{ ...containerStyle, ...cs, justifyContent: 'center', alignItems: 'center' }}
         onClick={handleClick}
       >
         {/* GO */}
         {index === 0 && (
-          <div className="flex flex-col items-center justify-center leading-none text-center p-1.5 h-full w-full relative">
-            <div className="absolute inset-1.5 border border-[rgba(255,255,255,0.15)] rounded" />
-            <div className="text-[10px] tracking-widest text-[#a7f3d0] font-bold uppercase mb-0.5">Collect $200</div>
-            <div className="font-extrabold tracking-wide text-white flex items-center justify-center" style={{ fontSize: 'clamp(18px, 4vw, 32px)', textShadow: '2px 3px 6px rgba(0,0,0,0.4)' }}>
+          <div className="relative flex h-full w-full flex-col items-center justify-center p-1.5 text-center leading-none">
+            <div className="absolute inset-1.5 rounded border border-[rgba(255,255,255,0.15)]" />
+            <div
+              className="mb-0.5 font-bold uppercase tracking-[0.14em] text-[#a7f3d0]"
+              style={{ fontSize: 'clamp(4.5px, 1.05cqw, 11px)' }}
+            >
+              Collect $200
+            </div>
+            <div
+              className="flex items-center justify-center font-extrabold tracking-wide text-white"
+              style={{ fontSize: 'clamp(13px, 3.1cqw, 34px)', textShadow: '2px 3px 6px rgba(0,0,0,0.4)' }}
+            >
               GO
             </div>
             {/* Massive Arrow */}
-            <div className="absolute bottom-2 font-black text-emerald-300 animate-pulse text-lg">➔</div>
+            <div
+              className="absolute bottom-[8%] animate-pulse font-black text-emerald-300"
+              style={{ fontSize: 'clamp(9px, 1.9cqw, 20px)' }}
+            >
+              ➔
+            </div>
           </div>
         )}
 
@@ -379,12 +396,20 @@ function TileView({
                 <div className="w-1 bg-white h-full" />
                 <div className="w-1 bg-white h-full" />
               </div>
-              <span className="font-black tracking-widest text-red-500 uppercase mt-0.5" style={{ fontSize: 'clamp(6.5px, 1.2vw, 11px)', textShadow: '1px 1px 3px black' }}>
+              <span
+                className="mt-0.5 font-black uppercase tracking-[0.16em] text-red-500"
+                style={{ fontSize: 'clamp(4.5px, 1.05cqw, 11px)', textShadow: '1px 1px 3px black' }}
+              >
                 IN JAIL
               </span>
             </div>
-            <div className="absolute top-1 text-center">
-              <span className="text-[6.5px] uppercase font-bold tracking-wider text-slate-400">JUST VISITING</span>
+            <div className="absolute top-[6%] text-center">
+              <span
+                className="font-bold uppercase tracking-[0.14em] text-slate-400"
+                style={{ fontSize: 'clamp(4px, 0.82cqw, 9px)' }}
+              >
+                Just Visiting
+              </span>
             </div>
           </div>
         )}
@@ -394,11 +419,19 @@ function TileView({
           <div className="relative w-full h-full flex flex-col items-center justify-center p-1">
             <div className="absolute inset-1 border border-[rgba(255,255,255,0.15)] rounded" />
             {/* Golden luxury car graphic */}
-            <svg className="w-6 h-6 text-yellow-300 drop-shadow" viewBox="0 0 24 24" fill="currentColor">
+            <svg
+              className="text-yellow-300 drop-shadow"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              style={{ width: 'clamp(12px, 2.6cqw, 28px)', height: 'clamp(12px, 2.6cqw, 28px)' }}
+            >
               <path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 10l1.5-4.5h11L19 10H5z"/>
             </svg>
-            <span className="font-bold tracking-wider text-center text-[#e2fef9] mt-1 uppercase" style={{ fontSize: 'clamp(6px,1vw,10px)', textShadow: '1px 1px 2px rgba(0,0,0,0.3)' }}>
-              FREE PARK
+            <span
+              className="mt-1 text-center font-bold uppercase tracking-[0.12em] text-[#e2fef9]"
+              style={{ fontSize: 'clamp(4.5px, 0.92cqw, 10px)', textShadow: '1px 1px 2px rgba(0,0,0,0.3)' }}
+            >
+              Free Parking
             </span>
           </div>
         )}
@@ -408,10 +441,18 @@ function TileView({
           <div className="relative w-full h-full flex flex-col items-center justify-center p-1 text-center bg-red-950">
             <div className="absolute inset-1 border border-[rgba(255,255,255,0.15)] rounded" />
             {/* Siren / Badge Icon */}
-            <svg className="w-6 h-6 text-red-400 drop-shadow animate-bounce" viewBox="0 0 24 24" fill="currentColor">
+            <svg
+              className="animate-bounce text-red-400 drop-shadow"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              style={{ width: 'clamp(12px, 2.6cqw, 28px)', height: 'clamp(12px, 2.6cqw, 28px)' }}
+            >
               <path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4zm0 11a3 3 0 110-6 3 3 0 010 6z" />
             </svg>
-            <div className="font-black tracking-widest text-[#fee2e2] mt-1 leading-tight uppercase" style={{ fontSize: 'clamp(6px,0.9vw,10px)', textShadow: '1px 1px 3px black' }}>
+            <div
+              className="mt-1 font-black uppercase leading-tight tracking-[0.14em] text-[#fee2e2]"
+              style={{ fontSize: 'clamp(4.5px, 0.92cqw, 10px)', textShadow: '1px 1px 3px black' }}
+            >
               <div>GO TO</div>
               <div className="text-red-400">JAIL</div>
             </div>
@@ -424,9 +465,10 @@ function TileView({
     );
   }
 
-  // Regular side tiles
+  // Regular side tiles — labels rotate so each side reads from its own board edge.
   const edge = edgeOfBoard(index);
-  const textRotation = edge === 'left' ? 90 : edge === 'top' ? 180 : edge === 'right' ? 270 : 0;
+  const isSideEdge = edge === 'left' || edge === 'right';
+  const labelRotation = edge === 'top' ? 180 : edge === 'left' ? 90 : edge === 'right' ? -90 : 0;
 
   // Glossy color bar setup mimicking commercial board game properties
 const colorBarStyle: React.CSSProperties =
@@ -436,7 +478,7 @@ const colorBarStyle: React.CSSProperties =
         top: 0,
         left: 0,
         right: 0,
-        height: '22%',
+        height: '21%',
         background: colorGrad
           ? `linear-gradient(to right, ${colorGrad[0]}, ${colorGrad[1]})`
           : colorBar ?? undefined,
@@ -447,7 +489,7 @@ const colorBarStyle: React.CSSProperties =
         bottom: 0,
         left: 0,
         right: 0,
-        height: '22%',
+        height: '21%',
         background: colorGrad
           ? `linear-gradient(to right, ${colorGrad[0]}, ${colorGrad[1]})`
           : colorBar ?? undefined,
@@ -458,7 +500,7 @@ const colorBarStyle: React.CSSProperties =
         right: 0,
         top: 0,
         bottom: 0,
-        width: '22%',
+        width: '21%',
         background: colorGrad
           ? `linear-gradient(to bottom, ${colorGrad[0]}, ${colorGrad[1]})`
           : colorBar ?? undefined,
@@ -468,7 +510,7 @@ const colorBarStyle: React.CSSProperties =
         left: 0,
         top: 0,
         bottom: 0,
-        width: '22%',
+        width: '21%',
         background: colorGrad
           ? `linear-gradient(to bottom, ${colorGrad[0]}, ${colorGrad[1]})`
           : colorBar ?? undefined,
@@ -485,7 +527,7 @@ const colorBarStyle: React.CSSProperties =
 
   return (
     <motion.div
-      whileHover={{ scale: 1.05, zIndex: 12, boxShadow: '0 8px 16px rgba(0,0,0,0.25)' }}
+      whileHover={{ scale: 1.035, zIndex: 12, boxShadow: '0 8px 16px rgba(0,0,0,0.22)' }}
       style={containerStyle}
       onClick={handleClick}
       className="bg-[#faf6ec] group relative"
@@ -498,22 +540,26 @@ const colorBarStyle: React.CSSProperties =
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               {isHotel ? (
                 <motion.div initial={{ scale: 0 }} animate={{ scale: 1.2 }} className="flex items-center">
-                  <div className="relative w-5 h-5 drop-shadow-lg" style={{ color: '#dc2626' }}>
-                    <svg className="w-full h-full text-red-600 fill-current" viewBox="0 0 24 24">
+                  <div
+                    className="relative drop-shadow-lg"
+                    style={{ color: '#dc2626', width: 'clamp(9px, 1.9cqw, 20px)', height: 'clamp(9px, 1.9cqw, 20px)' }}
+                  >
+                    <svg className="h-full w-full fill-current text-red-600" viewBox="0 0 24 24">
                       <path d="M19 13V4H5v9H3v7h18v-7h-2zm-6 5h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V8h2v2z" />
                     </svg>
-                    <div className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full animate-ping" />
+                    <div className="absolute -right-1 -top-1 h-1.5 w-1.5 animate-ping rounded-full bg-red-500" />
                   </div>
                 </motion.div>
               ) : (
                 housesCount > 0 && (
-                  <div
-                    className="flex gap-0.5 justify-center items-center"
-                    style={{ transform: `rotate(${textRotation}deg)` }}
-                  >
+                  <div className="flex gap-0.5 justify-center items-center">
                     {Array.from({ length: housesCount }).map((_, hIdx) => (
                       <motion.div key={hIdx} initial={{ scale: 0 }} animate={{ scale: 1 }} className="text-green-100">
-                        <svg className="w-2.5 h-2.5 drop-shadow text-green-600 fill-current" viewBox="0 0 24 24">
+                        <svg
+                          className="fill-current text-emerald-700 drop-shadow"
+                          viewBox="0 0 24 24"
+                          style={{ width: 'clamp(5px, 1.15cqw, 12px)', height: 'clamp(5px, 1.15cqw, 12px)' }}
+                        >
                           <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
                         </svg>
                       </motion.div>
@@ -543,28 +589,36 @@ const colorBarStyle: React.CSSProperties =
             right: edge === 'right' ? 'auto' : 0,
             bottom: edge === 'bottom' ? 'auto' : 0,
             top: edge === 'top' ? 'auto' : 0,
-            width: (edge === 'left' || edge === 'right') ? '4px' : '100%',
-            height: (edge === 'left' || edge === 'right') ? '100%' : '4px',
-            backgroundColor: ownerColor,
-            boxShadow: `0 0 6px ${ownerColor}`,
+            width: (edge === 'left' || edge === 'right') ? 'clamp(3px, 0.65cqw, 7px)' : '100%',
+            height: (edge === 'left' || edge === 'right') ? '100%' : 'clamp(3px, 0.65cqw, 7px)',
+            background: `linear-gradient(90deg, ${ownerColor}, ${ownerColor}cc)`,
+            boxShadow: `0 0 7px ${ownerColor}aa`,
           }}
         />
       )}
 
-      {/* Main tile content body */}
-      <div
-        className="flex-1 flex flex-col items-center justify-center text-center overflow-hidden h-full w-full relative"
-        style={{
-          padding: '2px 4px',
-          transform: textRotation ? `rotate(${textRotation}deg)` : undefined,
-          minWidth: 0,
-          minHeight: 0,
-        }}
-      >
+      {/* Main tile content body — rotated so labels face their board edge */}
+      <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+        <div
+          className="flex flex-col items-center justify-center text-center"
+          style={{
+            width: isSideEdge ? '50%' : '100%',
+            height: isSideEdge ? '200%' : '100%',
+            padding: 'clamp(1px, 0.35cqw, 4px) clamp(2px, 0.55cqw, 6px)',
+            transform: `rotate(${labelRotation}deg)`,
+            flexShrink: 0,
+            minWidth: 0,
+            minHeight: 0,
+          }}
+        >
         {/* Render beautiful custom vector icons for non-street properties */}
         {tile.type === 'railroad' && (
           <div className="mb-0.5 text-slate-800 opacity-85">
-            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              style={{ width: 'clamp(9px, 2.1cqw, 23px)', height: 'clamp(9px, 2.1cqw, 23px)' }}
+            >
               <path d="M12 2c-4 0-7 2.5-7 6v8c0 1.5 1.5 3 3 3l-1 2h1.5l1-2h5l1 2h1.5l-1-2c1.5 0 3-1.5 3-3V8c0-3.5-3-6-7-6zm-4 6c0-.5.5-1 1-1h6c.5 0 1 .5 1 1v2c0 .5-.5 1-1 1H9c-.5 0-1-.5-1-1V8zm1.5 8c-.8 0-1.5-.7-1.5-1.5S8.7 13 9.5 13s1.5.7 1.5 1.5S10.3 16 9.5 16zm5 0c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5 1.5.7 1.5 1.5-.7 1.5-1.5 1.5z"/>
             </svg>
           </div>
@@ -573,11 +627,20 @@ const colorBarStyle: React.CSSProperties =
         {tile.type === 'utility' && (
           <div className="mb-0.5 text-blue-600 opacity-85">
             {tile.name.toLowerCase().includes('water') ? (
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                style={{ width: 'clamp(9px, 2.1cqw, 23px)', height: 'clamp(9px, 2.1cqw, 23px)' }}
+              >
                 <path d="M12 2c-4.42 0-8 3.58-8 8 0 4.1 3.52 9.5 8 12 4.48-2.5 8-7.9 8-12 0-4.42-3.58-8-8-8zm0 14c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4z"/>
               </svg>
             ) : (
-              <svg className="w-5 h-5 text-amber-500" viewBox="0 0 24 24" fill="currentColor">
+              <svg
+                className="text-amber-500"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                style={{ width: 'clamp(9px, 2.1cqw, 23px)', height: 'clamp(9px, 2.1cqw, 23px)' }}
+              >
                 <path d="M12 2C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.8-1.3 3-3.4 3-5.7 0-3.9-3.1-7-7-7zm-3 18c0 .6.4 1 1 1h4c.6 0 1-.4 1-1v-1H9v1z"/>
               </svg>
             )}
@@ -585,8 +648,12 @@ const colorBarStyle: React.CSSProperties =
         )}
 
         {tile.type === 'tax' && (
-          <div className="mb-0.5 text-amber-700 opacity-85 flex flex-col items-center">
-            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+          <div className="mb-0.5 flex flex-col items-center text-amber-700 opacity-85">
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              style={{ width: 'clamp(9px, 2.1cqw, 23px)', height: 'clamp(9px, 2.1cqw, 23px)' }}
+            >
               <path d="M12 2c-5.53 0-10 4.47-10 10s4.47 10 10 10 10-4.47 10-10-4.47-10-10-10zm1 14h-2v-2h2v2zm0-4h-2v-5h2v5z" />
             </svg>
           </div>
@@ -594,11 +661,11 @@ const colorBarStyle: React.CSSProperties =
 
         {special && (
           <div
-            className="rounded-full flex items-center justify-center font-bold text-white mb-0.5 shadow-sm"
+            className="mb-0.5 flex items-center justify-center rounded-full font-bold text-white shadow-sm"
             style={{
-              width: 'clamp(12px, 1.8vw, 20px)',
-              height: 'clamp(12px, 1.8vw, 20px)',
-              fontSize: 'clamp(7px, 1vw, 11px)',
+              width: 'clamp(9px, 1.9cqw, 21px)',
+              height: 'clamp(9px, 1.9cqw, 21px)',
+              fontSize: 'clamp(5px, 1.05cqw, 12px)',
               backgroundColor: SPECIAL_ICON_BG[tile.type] ?? '#6b7280',
             }}
           >
@@ -608,17 +675,18 @@ const colorBarStyle: React.CSSProperties =
 
         {/* Property name */}
         <span
-          className="font-bold leading-tight uppercase tracking-wide text-center"
+          className="text-center font-bold uppercase"
           style={{
-            fontSize: 'clamp(5.5px, 0.9vw, 9.5px)',
+            fontSize: 'clamp(4.5px, 1.08cqw, 10px)',
             color: '#1e293b',
-            lineHeight: 1.15,
+            lineHeight: 1.12,
+            letterSpacing: '0.015em',
             display: '-webkit-box',
             WebkitLineClamp: 2,
             WebkitBoxOrient: 'vertical',
-             overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    wordBreak: 'break-word',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            wordBreak: 'break-word',
           }}
         >
           {tile.name}
@@ -627,21 +695,25 @@ const colorBarStyle: React.CSSProperties =
         {/* Property price */}
         {price !== null && price !== undefined && (
           <span
-            className="font-extrabold mt-1"
+            className="mt-[4%] font-extrabold"
             style={{
-              fontSize: 'clamp(6px, 0.9vw, 10px)',
+              fontSize: 'clamp(4.5px, 0.98cqw, 9.5px)',
               color: '#047857',
             }}
           >
             ${price}
           </span>
         )}
+        </div>
       </div>
 
       {/* Elegant mortgaged visual stamp overlay */}
       {isMortgaged && (
         <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
-          <div className="border border-red-500 bg-red-950 text-red-400 font-black tracking-widest uppercase py-0.5 px-1 rounded-sm text-[5.5px] scale-90 -rotate-12 select-none shadow">
+          <div
+            className="scale-90 -rotate-12 select-none rounded-sm border border-red-500 bg-red-950 px-1 py-0.5 font-black uppercase tracking-[0.14em] text-red-400 shadow"
+            style={{ fontSize: 'clamp(3.8px, 0.82cqw, 8px)' }}
+          >
             MORTGAGED
           </div>
         </div>
@@ -670,13 +742,13 @@ function PlayerTokensList({ players, activePlayerId }: { players: Player[]; acti
               key={p.id}
               initial={{ scale: 0, y: 8 }}
               animate={{ scale: 1, y: 0 }}
-              className="relative rounded-full flex items-center justify-center shadow-md"
+              className="relative flex items-center justify-center rounded-full shadow-md"
               style={{
-                width: 'clamp(10px, 1.8vw, 17px)',
-                height: 'clamp(10px, 1.8vw, 17px)',
+                width: 'clamp(8px, 1.95cqw, 19px)',
+                height: 'clamp(8px, 1.95cqw, 19px)',
                 background: `radial-gradient(circle at 35% 35%, #ffffff 0%, ${tokenColor} 45%, ${tokenColor} 80%, #000000 100%)`,
                 border: '1.2px solid #ffffff',
-                boxShadow: isActive 
+                boxShadow: isActive
                   ? `0 0 10px 2px ${tokenColor}, 0 2px 4px rgba(0,0,0,0.4)`
                   : '0 1.5px 3px rgba(0,0,0,0.3)',
               }}
@@ -716,46 +788,79 @@ function getPrice(tile: Tile): number | null {
   return null;
 }
 
-// AnimatedToken component with premium design matching the static pieces
+// Builds the ordered list of tile indices a token travels through.
+function buildMovePath(
+  fromPosition: number,
+  toPosition: number,
+  direction: 'forward' | 'backward' = 'forward',
+): number[] {
+  const size = LAYOUT.length;
+  if (size === 0) return [];
+  const forwardSteps = (((toPosition - fromPosition) % size) + size) % size;
+  if (forwardSteps === 0) return [toPosition];
+
+  const dir = direction === 'backward' ? -1 : 1;
+  const steps = direction === 'backward' ? (size - forwardSteps) % size : forwardSteps;
+  const path: number[] = [];
+  for (let i = 1; i <= steps; i++) {
+    path.push((((fromPosition + dir * i) % size) + size) % size);
+  }
+  return path;
+}
+
+function tileCenter(index: number): { x: number; y: number } | null {
+  const layout = LAYOUT[index];
+  if (!layout) return null;
+  return {
+    x: ((layout.x + layout.w / 2) / GRID) * 100,
+    y: ((layout.y + layout.h / 2) / GRID) * 100,
+  };
+}
+
+// AnimatedToken component with premium design matching the static pieces.
+// Travels tile-by-tile around the board edge instead of cutting across the centre.
 function AnimatedToken({
   playerId,
   fromPosition,
   toPosition,
   players,
+  direction = 'forward',
 }: {
   playerId: string;
   fromPosition: number;
   toPosition: number;
   players: Player[];
+  direction?: 'forward' | 'backward';
 }) {
   const player = players.find((p) => p.id === playerId);
   if (!player) return null;
 
-  const fromLayout = LAYOUT[fromPosition];
-  const toLayout = LAYOUT[toPosition];
-  if (!fromLayout || !toLayout) return null;
+  const fromCenter = tileCenter(fromPosition);
+  const toCenter = tileCenter(toPosition);
+  if (!fromCenter || !toCenter) return null;
 
-  // Calculate pixel positions (center of tile)
-  const fromX = (fromLayout.x + fromLayout.w / 2) / GRID * 100;
-  const fromY = (fromLayout.y + fromLayout.h / 2) / GRID * 100;
-  const toX = (toLayout.x + toLayout.w / 2) / GRID * 100;
-  const toY = (toLayout.y + toLayout.h / 2) / GRID * 100;
+  const path = buildMovePath(fromPosition, toPosition, direction);
+  const centers = path
+    .map((index) => tileCenter(index))
+    .filter((center): center is { x: number; y: number } => center !== null);
+
+  const xKeyframes = [`${fromCenter.x}%`, ...centers.map((center) => `${center.x}%`)];
+  const yKeyframes = [`${fromCenter.y}%`, ...centers.map((center) => `${center.y}%`)];
+  const duration = Math.max(movementDuration(path.length) / 1000, 0.24);
 
   const tokenColor = PLAYER_COLORS[player.color] ?? '#9CA3AF';
 
   return (
     <motion.div
+      key={`${playerId}-${fromPosition}-${toPosition}`}
       className="absolute z-30 pointer-events-none"
       style={{
-        width: 'clamp(14px, 2.2vw, 22px)',
-        height: 'clamp(14px, 2.2vw, 22px)',
+        width: 'clamp(10px, 2.3cqw, 24px)',
+        height: 'clamp(10px, 2.3cqw, 24px)',
       }}
-      initial={{ left: `${fromX}%`, top: `${fromY}%`, x: '-50%', y: '-50%', scale: 1.4 }}
-      animate={{ left: `${toX}%`, top: `${toY}%`, x: '-50%', y: '-50%', scale: 1 }}
-      transition={{
-        duration: 0.6,
-        ease: [0.16, 1, 0.3, 1], // elegant cinematic springy curve
-      }}
+      initial={{ left: `${fromCenter.x}%`, top: `${fromCenter.y}%`, x: '-50%', y: '-50%', scale: 1.35 }}
+      animate={{ left: xKeyframes, top: yKeyframes, x: '-50%', y: '-50%', scale: 1 }}
+      transition={{ duration, ease: 'easeInOut' }}
     >
       <div
         className="w-full h-full rounded-full border-2 border-white shadow-xl relative"

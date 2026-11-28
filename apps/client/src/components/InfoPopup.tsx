@@ -27,12 +27,14 @@ export function InfoPopup() {
           {title}
         </h3>
         <p className="text-sm text-gray-300 leading-relaxed mb-5">{message}</p>
-        <button
-          className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg transition"
-          onClick={closeModal}
-        >
-          OK
-        </button>
+        <div className="flex justify-end">
+          <button
+            className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg transition"
+            onClick={closeModal}
+          >
+            OK
+          </button>
+        </div>
       </div>
     </Modal>
   );

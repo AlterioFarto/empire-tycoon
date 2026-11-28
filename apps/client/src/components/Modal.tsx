@@ -11,9 +11,9 @@ interface ModalProps {
 
 const SIZE_CLASSES: Record<string, string> = {
   sm: 'max-w-sm',
-  md: 'max-w-md',
-  lg: 'max-w-lg',
-  xl: 'max-w-xl',
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
 };
 
 export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalProps) {
@@ -56,21 +56,24 @@ export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalPr
 
           {/* Panel */}
           <motion.div
-            className={`relative w-full ${SIZE_CLASSES[size]} bg-gray-800 rounded-2xl shadow-2xl border border-gray-700 overflow-hidden`}
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            role="dialog"
+            aria-modal="true"
+            className={`ui-panel relative w-full ${SIZE_CLASSES[size]}`}
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ duration: 0.15 }}
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >
             {/* Header */}
             {title && (
-              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-700">
-                <h2 className="text-lg font-bold text-white">{title}</h2>
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-3.5">
+                <h2 className="text-base font-bold tracking-tight text-white sm:text-lg">{title}</h2>
                 <button
                   onClick={onClose}
-                  className="text-gray-400 hover:text-white transition p-1 rounded-lg hover:bg-gray-700"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.06] hover:text-white"
+                  aria-label="Close dialog"
                 >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="18" y1="6" x2="6" y2="18" />
                     <line x1="6" y1="6" x2="18" y2="18" />
                   </svg>
@@ -79,7 +82,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalPr
             )}
 
             {/* Body */}
-            <div className="px-5 py-4 max-h-[70vh] overflow-y-auto">{children}</div>
+            <div className="ui-scroll max-h-[min(76dvh,760px)] overflow-y-auto px-5 py-4">{children}</div>
           </motion.div>
         </motion.div>
       )}

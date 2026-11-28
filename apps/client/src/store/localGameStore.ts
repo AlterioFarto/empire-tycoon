@@ -1,8 +1,81 @@
 import { create } from 'zustand';
 import type { GameState, GameSettings, PlayerColor, DiceRoll, MonopolyCard, PropertyTile, RailroadTile, UtilityTile } from '@monopoly/shared';
 import { MonopolyEngine } from '@monopoly/game-engine';
+import { movementDuration, movementSteps } from '../lib/ui.js';
 
 const engine = new MonopolyEngine();
+
+const idleAnimation = (): AnimationState => ({
+  isRolling: false,
+  isMoving: false,
+  moveFrom: 0,
+  moveTo: 0,
+  movePlayerId: null,
+});
+
+/**
+ * Finds a card drawn in the logs added since `fromIndex`.
+ * Scans backwards so chained card draws (a card that moves onto another card
+ * space) surface the most recent card only.
+ */
+function findDrawnCard(game: GameState, fromIndex: number): MonopolyCard | null {
+  for (let i = game.logs.length - 1; i >= Math.max(0, fromIndex); i--) {
+    const log = game.logs[i];
+    if (log?.type === 'card' && log.data?.card) {
+      return log.data.card as MonopolyCard;
+    }
+  }
+  return null;
+}
+
+/** Opens the contextual popup for a resolved landing (buy, rent, own, GO). */
+function presentLanding(
+  game: GameState,
+  options: {
+    playerId: string;
+    logStart: number;
+    passedGo: boolean;
+    goAmount: number;
+    endPos: number;
+  },
+): void {
+  const { playerId, logStart, passedGo, goAmount, endPos } = options;
+  const openModal = useLocalGameStore.getState().openModal;
+  const player = game.players.find((p) => p.id === playerId);
+  const tile = player ? game.tiles[player.position] : undefined;
+
+  if (tile && (tile.type === 'property' || tile.type === 'railroad' || tile.type === 'utility')) {
+    const ownerId = (tile as PropertyTile | RailroadTile | UtilityTile).ownerId;
+    if (ownerId == null) {
+      openModal('property-detail', { tileId: tile.id, tileIndex: tile.tileIndex });
+      return;
+    }
+    const owner = game.players.find((p) => p.id === ownerId);
+    const isOwn = ownerId === playerId;
+    const payLog = [...game.logs.slice(logStart)].reverse().find((log) => log.type === 'pay');
+    const amount = payLog
+      ? Number(((payLog.data as Record<string, unknown>)?.amount as number) ?? 0)
+      : 0;
+    openModal('info', {
+      title: isOwn ? 'Your Property' : 'Rent Paid',
+      message: isOwn
+        ? `You landed on ${tile.name}, which you already own.`
+        : `You paid $${amount} rent to ${owner?.name ?? 'the owner'} for ${tile.name}.`,
+      accent: isOwn ? 'own' : 'rent',
+    });
+    return;
+  }
+
+  if (passedGo) {
+    openModal('info', {
+      title: endPos === 0 ? 'Landed on GO' : 'Passed GO',
+      message: endPos === 0
+        ? `You landed on GO and collected $${goAmount}!`
+        : `You passed GO and collected $${goAmount}!`,
+      accent: 'go',
+    });
+  }
+}
 
 interface LocalPlayerSetup {
   id: string;
@@ -106,7 +179,14 @@ export const useLocalGameStore = create<LocalGameStore>((set, get) => ({
   modalData: {},
   lastDrawnCard: null,
   openModal: (modal, data = {}) => set({ activeModal: modal, modalData: data }),
-  closeModal: () => set({ activeModal: null, modalData: {} }),
+  closeModal: () =>
+    set((s) => ({
+      activeModal: null,
+      modalData: {},
+      // Dismissing a card popup must also consume the drawn card, otherwise the
+      // stale card would immediately re-open the popup.
+      lastDrawnCard: s.activeModal === 'card' ? null : s.lastDrawnCard,
+    })),
 
   // Animation state
   animation: {
@@ -171,29 +251,37 @@ export const useLocalGameStore = create<LocalGameStore>((set, get) => ({
   rollDice: () => {
     const state = get();
     if (!state.game?.currentTurn) return;
+    // Re-entrancy guard: ignore extra clicks while a roll/move is in flight.
+    if (state.animation.isRolling || state.animation.isMoving) return;
+
     const playerId = state.game.currentTurn.playerId;
-    const player = state.game.players.find(p => p.id === playerId);
+    const player = state.game.players.find((p) => p.id === playerId);
     if (!player) return;
 
     const startPos = player.position;
+    const rollLogStart = state.game.logs.length;
 
     // Start dice rolling animation
-    set({ animation: { ...state.animation, isRolling: true } });
+    set({ animation: { ...state.animation, isRolling: true }, lastDrawnCard: null });
 
     // After dice animation, resolve roll and start movement
     setTimeout(() => {
       const s = get();
-      if (!s.game?.currentTurn) return;
+      // Cancelled (reset / another action) while the dice were spinning.
+      if (!s.animation.isRolling) return;
+      if (!s.game?.currentTurn || s.game.currentTurn.playerId !== playerId) {
+        set({ animation: idleAnimation() });
+        return;
+      }
 
       // Engine rollDice: moves player, handles GO salary, doubles → jail
       const { game: rolledGame, roll } = engine.rollDice(s.game, playerId);
-      const playerAfterRoll = rolledGame.players.find(p => p.id === playerId);
-      let drawnCard: MonopolyCard | null = null;
+      const playerAfterRoll = rolledGame.players.find((p) => p.id === playerId);
 
-      if (!playerAfterRoll || playerAfterRoll.inJail) {
-        // Jail — no movement animation needed
+      if (roll.total <= 0 || !playerAfterRoll || playerAfterRoll.inJail) {
+        // Jail / invalid roll — no movement animation needed
         set({
-          animation: { isRolling: false, isMoving: false, moveFrom: 0, moveTo: 0, movePlayerId: null },
+          animation: idleAnimation(),
           game: rolledGame,
           lastRoll: roll,
         });
@@ -201,113 +289,89 @@ export const useLocalGameStore = create<LocalGameStore>((set, get) => ({
       }
 
       const endPos = playerAfterRoll.position;
+      const landingLogStart = rolledGame.logs.length;
+      const goLog = rolledGame.logs
+        .slice(rollLogStart)
+        .find((log) => log.type === 'collect' && log.data?.amount != null);
+      const goAmount = goLog
+        ? Number((goLog.data as Record<string, unknown>).amount as number)
+        : rolledGame.settings.doubleMoneyOnGo ? 400 : 200;
+      const passedGo = Boolean(goLog) || endPos === 0;
 
       if (startPos === endPos) {
-        // No movement (e.g. rolled in jail and stayed) — resolve immediately
+        // No movement — resolve immediately
         const resolved = engine.handleTileLanding(rolledGame, playerId);
-        const latestLog = resolved.logs[resolved.logs.length - 1];
-        if (latestLog?.type === 'card' && latestLog.data?.card) {
-          drawnCard = latestLog.data.card as MonopolyCard;
-        }
+        const drawnCard = findDrawnCard(resolved, landingLogStart);
         set({
-          animation: { isRolling: false, isMoving: false, moveFrom: 0, moveTo: 0, movePlayerId: null },
+          animation: idleAnimation(),
           game: resolved,
           lastRoll: roll,
           lastDrawnCard: drawnCard,
         });
+        if (drawnCard) {
+          get().openModal('card');
+        } else {
+          presentLanding(resolved, { playerId, logStart: landingLogStart, passedGo, goAmount, endPos });
+        }
         return;
       }
 
-      // Show dice result + start movement animation
-      // Game state NOT updated yet — AnimatedToken handles the visual
+      // Show dice result + start movement animation.
+      // Game state NOT updated yet — AnimatedToken follows the board path.
+      const steps = movementSteps(startPos, endPos, rolledGame.tiles.length || 40);
+      const moveDuration = movementDuration(steps);
+
       set({
         lastRoll: roll,
-        animation: { isRolling: false, isMoving: true, moveFrom: startPos, moveTo: endPos, movePlayerId: playerId },
+        lastDrawnCard: null,
+        animation: {
+          isRolling: false,
+          isMoving: true,
+          moveFrom: startPos,
+          moveTo: endPos,
+          movePlayerId: playerId,
+        },
       });
 
       // After movement animation, resolve tile at the NEW position
       setTimeout(() => {
         const s2 = get();
-        if (!s2.game?.currentTurn) return;
-
-        // Resolve tile landing at the position rollDice moved the player to
-        const resolved = engine.handleTileLanding(rolledGame, playerId);
-
-        // Check if a card was drawn (look at latest log)
-        const latestLog = resolved.logs[resolved.logs.length - 1];
-        if (latestLog?.type === 'card' && latestLog.data?.card) {
-          drawnCard = latestLog.data.card as MonopolyCard;
+        // Interrupted or superseded move — do not touch game state.
+        if (!s2.animation.isMoving || s2.animation.movePlayerId !== playerId) return;
+        if (!s2.game?.currentTurn || s2.game.currentTurn.playerId !== playerId) {
+          set({ animation: idleAnimation() });
+          return;
         }
 
-        // Stop movement animation and update game state
+        const resolved = engine.handleTileLanding(rolledGame, playerId);
+        const drawnCard = findDrawnCard(resolved, landingLogStart);
+
+        // Stop movement animation and update game state exactly once.
         set({
-          animation: { isRolling: false, isMoving: false, moveFrom: 0, moveTo: 0, movePlayerId: null },
+          animation: idleAnimation(),
           game: resolved,
           lastDrawnCard: drawnCard,
         });
 
-        // Decide what to show after landing.
-        const passedGo = endPos < startPos || startPos + roll.total >= 40;
-        const landedPlayer = resolved.players.find(p => p.id === playerId);
+        // A drawn card owns the popup slot; do not stack a landing popup on top.
+        if (drawnCard) {
+          get().openModal('card');
+          return;
+        }
 
-        setTimeout(() => {
-          if (passedGo) {
-            const goLog = resolved.logs.find(l => l.type === 'collect' && l.data?.amount);
-            const goAmount = goLog ? Number((goLog.data as Record<string, unknown>).amount as number) : (resolved.settings.doubleMoneyOnGo ? 400 : 200);
-            const isLandingOnGo = endPos === 0;
-            if (isLandingOnGo) {
-              get().openModal('info', {
-                title: 'Landed on GO',
-                message: `You landed on GO and collected $${goAmount}!`,
-                accent: 'go',
-              });
-            } else {
-              get().openModal('info', {
-                title: 'Passed GO',
-                message: `You passed GO and collected $${goAmount}!`,
-                accent: 'go',
-              });
-            }
-            return;
-          }
-
-          if (landedPlayer) {
-            const landedTile = resolved.tiles[landedPlayer.position];
-            const isOwnable = landedTile &&
-              (landedTile.type === 'property' || landedTile.type === 'railroad' || landedTile.type === 'utility');
-            if (isOwnable) {
-              const ownerId = (landedTile as PropertyTile | RailroadTile | UtilityTile).ownerId;
-              if (ownerId != null) {
-                // Owned by someone -> show rent / own popup instead of the property card.
-                const owner = resolved.players.find(p => p.id === ownerId);
-                const isOwn = ownerId === playerId;
-                const payLog = resolved.logs[resolved.logs.length - 1];
-                const amount = payLog && payLog.type === 'pay'
-                  ? Number(((payLog.data as Record<string, unknown>)?.amount as number) ?? 0)
-                  : 0;
-                get().openModal('info', {
-                  title: isOwn ? 'Your Property' : 'Rent Paid',
-                  message: isOwn
-                    ? `You landed on ${landedTile.name}, which you already own.`
-                    : `You paid $${amount} rent to ${owner?.name ?? 'the owner'} for ${landedTile.name}.`,
-                  accent: isOwn ? 'own' : 'rent',
-                });
-              } else {
-                // Unowned -> show the property card (buy flow).
-                get().openModal('property-detail', { tileId: landedTile.id, tileIndex: landedTile.tileIndex });
-              }
-            }
-          }
-        }, 400);
-      }, 600);
+        presentLanding(resolved, { playerId, logStart: landingLogStart, passedGo, goAmount, endPos });
+      }, moveDuration + 80);
     }, 600);
   },
 
   handleTileLanding: () => {
     const state = get();
     if (!state.game?.currentTurn) return;
+    const logStart = state.game.logs.length;
     const game = engine.handleTileLanding(state.game, state.game.currentTurn.playerId);
-    set({ game });
+    const drawnCard = findDrawnCard(game, logStart);
+    set({ game, lastDrawnCard: drawnCard });
+    if (drawnCard) get().openModal('card');
   },
 
   buyProperty: () => {
@@ -383,22 +447,58 @@ export const useLocalGameStore = create<LocalGameStore>((set, get) => ({
   rollForJail: () => {
     const state = get();
     if (!state.game?.currentTurn) return;
-    const { game, roll } = engine.rollForJail(state.game, state.game.currentTurn.playerId);
+    if (state.animation.isRolling || state.animation.isMoving) return;
+
+    const playerId = state.game.currentTurn.playerId;
+    const before = state.game.players.find((p) => p.id === playerId);
+    const logStart = state.game.logs.length;
+    const { game, roll } = engine.rollForJail(state.game, playerId);
 
     // A jail roll may move the player onto a card tile; surface it for the card modal.
-    const latestLog = game.logs[game.logs.length - 1];
-    const drawnCard = latestLog?.type === 'card' && latestLog.data?.card
-      ? (latestLog.data.card as MonopolyCard)
-      : null;
+    const drawnCard = findDrawnCard(game, logStart);
+    const after = game.players.find((p) => p.id === playerId);
+    const moved = Boolean(before && after && !after.inJail && before.position !== after.position);
 
-    set({ game, lastRoll: roll, lastDrawnCard: drawnCard });
+    if (moved && before && after) {
+      const steps = movementSteps(before.position, after.position, game.tiles.length || 40);
+      set({
+        game,
+        lastRoll: roll,
+        lastDrawnCard: drawnCard,
+        animation: {
+          isRolling: false,
+          isMoving: true,
+          moveFrom: before.position,
+          moveTo: after.position,
+          movePlayerId: playerId,
+        },
+      });
+      setTimeout(() => {
+        const s = get();
+        if (!s.animation.isMoving || s.animation.movePlayerId !== playerId) return;
+        set({ animation: idleAnimation() });
+      }, movementDuration(steps) + 80);
+    } else {
+      set({ game, lastRoll: roll, lastDrawnCard: drawnCard, animation: idleAnimation() });
+    }
+
+    if (drawnCard) get().openModal('card');
   },
 
   endTurn: () => {
     const state = get();
     if (!state.game?.currentTurn) return;
+    if (state.animation.isRolling || state.animation.isMoving) return;
     const game = engine.endTurn(state.game, state.game.currentTurn.playerId);
-    set({ game, lastRoll: null, lastDrawnCard: null });
+    set((s) => ({
+      game,
+      lastRoll: null,
+      lastDrawnCard: null,
+      animation: idleAnimation(),
+      // Never leave a stale card popup on screen across turns.
+      activeModal: s.activeModal === 'card' ? null : s.activeModal,
+      modalData: s.activeModal === 'card' ? {} : s.modalData,
+    }));
   },
 
   createTrade: (toId, offerProps, offerMoney, requestProps, requestMoney) => {

@@ -142,16 +142,7 @@ export function TradePanel() {
             </div>
           </div>
 
-          <div className="flex gap-2">
-            <button
-              className="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold py-1.5 px-4 rounded-lg transition"
-              onClick={() => {
-                acceptTrade();
-                closeModal();
-              }}
-            >
-              Accept
-            </button>
+          <div className="flex justify-end gap-2">
             <button
               className="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold py-1.5 px-4 rounded-lg transition"
               onClick={() => {
@@ -160,6 +151,15 @@ export function TradePanel() {
               }}
             >
               Reject
+            </button>
+            <button
+              className="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold py-1.5 px-4 rounded-lg transition"
+              onClick={() => {
+                acceptTrade();
+                closeModal();
+              }}
+            >
+              Accept
             </button>
           </div>
         </div>
@@ -341,7 +341,7 @@ export function TradePanel() {
         </>
       )}
 
-      <div className="mt-4 pt-3 border-t border-gray-700 flex justify-end">
+      <div className="mt-4 pt-3 border-t border-gray-700 flex justify-start">
         <button
           className="text-gray-400 hover:text-white text-sm transition py-2 px-4"
           onClick={closeModal}

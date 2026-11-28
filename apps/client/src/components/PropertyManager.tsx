@@ -134,7 +134,7 @@ export function PropertyManager() {
         )}
       </div>
 
-      <div className="mt-4 pt-3 border-t border-gray-700 flex justify-end">
+      <div className="mt-4 pt-3 border-t border-gray-700 flex justify-start">
         <button
           className="text-gray-400 hover:text-white text-sm transition py-2 px-4"
           onClick={closeModal}
@@ -202,26 +202,16 @@ function PropertyRow({
         <span className="text-xs text-red-400 font-medium whitespace-nowrap">Mortgaged</span>
       )}
 
-      {/* Action buttons */}
+      {/* Action buttons — negative actions first, positive build last */}
       {!mortgaged && isProperty && prop && (
-        <>
-          <button
-            className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded transition disabled:opacity-30"
-            onClick={onBuild}
-            disabled={!canBuild}
-            title={canBuild ? (prop?.houses === 4 ? 'Build hotel' : 'Build house') : 'Must own full color group and have buildings available'}
-          >
-            {prop?.houses === 4 ? '+Hotel' : '+Build'}
-          </button>
-          <button
-            className="text-xs bg-yellow-600 hover:bg-yellow-700 text-white px-2 py-1 rounded transition disabled:opacity-30"
-            onClick={onSell}
-            disabled={prop.houses === 0 && !prop.isHotel}
-            title="Sell building"
-          >
-            -Sell
-          </button>
-        </>
+        <button
+          className="text-xs bg-yellow-600 hover:bg-yellow-700 text-white px-2 py-1 rounded transition disabled:opacity-30"
+          onClick={onSell}
+          disabled={prop.houses === 0 && !prop.isHotel}
+          title="Sell building"
+        >
+          -Sell
+        </button>
       )}
 
       {/* Mortgage / Unmortgage */}
@@ -240,6 +230,17 @@ function PropertyRow({
           title={`Unmortgage for $${Math.ceil(tile.mortgageValue * 1.1)}`}
         >
           Unmortgage
+        </button>
+      )}
+
+      {!mortgaged && isProperty && prop && (
+        <button
+          className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded transition disabled:opacity-30"
+          onClick={onBuild}
+          disabled={!canBuild}
+          title={canBuild ? (prop?.houses === 4 ? 'Build hotel' : 'Build house') : 'Must own full color group and have buildings available'}
+        >
+          {prop?.houses === 4 ? '+Hotel' : '+Build'}
         </button>
       )}
     </div>

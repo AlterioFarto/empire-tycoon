@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import type { PlayerColor } from '@monopoly/shared';
 import { useGameStore } from '../store/gameStore.js';
 import { useSocket, emitEvent, getStablePlayerId } from '../hooks/useSocket.js';
+import { PLAYER_COLORS, playerInitials } from '../lib/ui.js';
 
 export function LobbyPage() {
   const { code } = useParams<{ code: string }>();
@@ -15,6 +16,7 @@ export function LobbyPage() {
   const playerId = useGameStore((s) => s.playerId);
   const error = useGameStore((s) => s.error);
   const autoJoinAttempted = useRef(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (code) setLobbyCode(code);
@@ -45,23 +47,26 @@ export function LobbyPage() {
 
   if (!lobby) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-900">
-        <div className="text-center">
-          <div className="text-gray-400 text-xl mb-4">
-            {error ?? 'Connecting to lobby...'}
+      <div className="app-screen flex min-h-screen items-center justify-center px-4">
+        <div className="ui-panel w-full max-w-sm items-center p-7 text-center">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-amber-300/20 bg-amber-300/[0.07] text-amber-300">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-amber-300/30 border-t-amber-300" />
           </div>
-          <button
-            className="bg-gray-700 hover:bg-gray-600 text-white font-semibold py-2 px-6 rounded-lg transition"
-            onClick={() => navigate('/', { replace: true })}
-          >
-            Back to Home
+          <div className="mt-4 text-sm font-semibold text-white">
+            {error ?? 'Connecting to your table…'}
+          </div>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+            {error ? 'Check the lobby code or try again.' : 'Restoring the room and your seat.'}
+          </p>
+          <button className="btn-secondary mt-5 w-full" onClick={() => navigate('/', { replace: true })}>
+            Back to home
           </button>
         </div>
       </div>
     );
   }
-  const lobbyData = lobby;
 
+  const lobbyData = lobby;
   const isHost = lobbyData.hostId === playerId;
 
   function handleStart() {
@@ -73,94 +78,228 @@ export function LobbyPage() {
     navigate('/');
   }
 
-  function handleCopyCode() {
-    const code = lobbyData?.code;
-    if (code) navigator.clipboard.writeText(code);
+  async function handleCopyCode() {
+    const lobbyCode = lobbyData?.code;
+    if (!lobbyCode) return;
+    try {
+      await navigator.clipboard.writeText(lobbyCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
   }
 
+  const settings = lobbyData.settings;
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-gray-800 p-8">
-      <div className="max-w-2xl mx-auto">
-        <div className="bg-gray-800 rounded-2xl p-8 shadow-2xl">
-          <div className="flex items-center justify-between mb-6">
-            <h1 className="text-2xl font-bold">Game Lobby</h1>
-            <button
-              className="text-gray-400 hover:text-white transition"
-              onClick={handleLeave}
-            >
-              Leave
-            </button>
-          </div>
-
-          <div className="bg-gray-700/50 rounded-lg p-4 mb-6 text-center">
-            <div className="text-sm text-gray-400 mb-1">Lobby Code</div>
-            <div
-              className="text-3xl font-mono font-bold tracking-[0.3em] text-green-400 cursor-pointer hover:text-green-300"
-              onClick={handleCopyCode}
-              title="Click to copy"
-            >
-              {lobbyData.code}
+    <div className="app-screen flex min-h-screen items-center justify-center px-4 py-8 sm:px-6">
+      <div className="w-full max-w-3xl">
+        <div className="mb-5 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="grid h-9 w-9 place-items-center rounded-xl border border-amber-300/25 bg-gradient-to-br from-amber-200 via-amber-400 to-amber-700 text-slate-950 shadow-lg shadow-amber-950/30">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M3 9 12 3l9 6-9 6-9-6Z" />
+                <path d="m3 15 9 6 9-6" />
+              </svg>
             </div>
-            <div className="text-xs text-gray-500 mt-1">Click to copy</div>
+            <div>
+              <div className="font-serif text-[15px] font-black uppercase tracking-[0.14em] text-amber-100">
+                Empire Tycoon
+              </div>
+              <div className="text-[8.5px] font-semibold uppercase tracking-[0.22em] text-slate-500">
+                Game lobby
+              </div>
+            </div>
           </div>
+          <button className="btn-ghost gap-2 px-2.5 py-2" onClick={handleLeave}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <path d="m16 17 5-5-5-5M21 12H9" />
+            </svg>
+            Leave
+          </button>
+        </div>
 
-          <div className="mb-6">
-            <h2 className="text-lg font-semibold mb-3">
-              Players ({lobbyData.players.length}/{lobbyData.settings.maxPlayers})
-            </h2>
-            <div className="space-y-2">
-              {lobbyData.players.map((player) => (
-                <div
-                  key={player.id}
-                  className="flex items-center gap-3 bg-gray-700/50 rounded-lg p-3"
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full bg-${player.color}-500`}
-                    style={{ backgroundColor: player.color }}
-                  />
-                  <span className="font-medium">{player.name}</span>
-                  {player.isHost && (
-                    <span className="text-xs bg-yellow-600/30 text-yellow-400 px-2 py-0.5 rounded">
-                      Host
-                    </span>
-                  )}
-                  <span className={`ml-auto text-sm ${player.connected ? 'text-green-400' : 'text-gray-500'}`}>
-                    {player.connected ? 'Connected' : 'Disconnected'}
-                  </span>
+        <div className="ui-panel overflow-hidden">
+          <div className="border-b border-white/[0.07] bg-white/[0.015] px-5 py-5 sm:px-7">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-emerald-300/80">
+                  Private table
+                </p>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">The table is open</h1>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                  Share the code, settle your tokens, and get ready to roll.
+                </p>
+              </div>
+
+              <button
+                className="group flex items-center justify-between gap-4 rounded-2xl border border-amber-300/20 bg-amber-300/[0.055] px-4 py-3 text-left transition hover:border-amber-300/35 hover:bg-amber-300/[0.08]"
+                onClick={handleCopyCode}
+                title="Copy lobby code"
+              >
+                <div>
+                  <div className="text-[8.5px] font-semibold uppercase tracking-[0.18em] text-amber-200/60">
+                    Lobby code
+                  </div>
+                  <div className="mt-0.5 font-mono text-2xl font-bold tracking-[0.26em] text-amber-100">
+                    {lobbyData.code}
+                  </div>
                 </div>
-              ))}
+                <span className="grid h-8 w-8 place-items-center rounded-lg border border-amber-200/15 bg-slate-950/30 text-amber-200/80 transition group-hover:text-amber-100">
+                  {copied ? (
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m20 6-11 11-5-5" />
+                    </svg>
+                  ) : (
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <rect x="9" y="9" width="12" height="12" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                  )}
+                </span>
+              </button>
+            </div>
+            {copied && <p className="mt-2 text-right text-[9.5px] text-emerald-300">Copied to clipboard</p>}
+          </div>
+
+          <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_250px]">
+            <div>
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  Players
+                </span>
+                <span className="font-mono text-[10px] text-slate-500">
+                  {lobbyData.players.length}/{settings.maxPlayers}
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {lobbyData.players.map((player) => {
+                  const isYou = player.id === playerId;
+                  const tokenColor = PLAYER_COLORS[player.color] ?? '#64748b';
+                  return (
+                    <div
+                      key={player.id}
+                      className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5"
+                    >
+                      <span
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/20 text-[10px] font-bold text-white shadow-inner"
+                        style={{
+                          background: `radial-gradient(circle at 34% 30%, #ffffff 0%, ${tokenColor} 44%, ${tokenColor} 76%, #0f172a 130%)`,
+                        }}
+                      >
+                        {playerInitials(player.name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[12.5px] font-semibold text-slate-100">
+                            {player.name}
+                          </span>
+                          {isYou && (
+                            <span className="rounded bg-white/[0.07] px-1 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-slate-400">
+                              You
+                            </span>
+                          )}
+                          {player.isHost && (
+                            <span className="rounded-full border border-amber-300/20 bg-amber-300/[0.07] px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-amber-300">
+                              Host
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[9.5px] text-slate-500">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              player.connected ? 'bg-emerald-400' : 'bg-slate-600'
+                            }`}
+                          />
+                          {player.connected ? 'Connected' : 'Reconnecting'}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {Array.from({ length: Math.max(0, Math.min(settings.maxPlayers, 8) - lobbyData.players.length) }).map(
+                  (_, index) => (
+                    <div
+                      key={`empty-${index}`}
+                      className="flex items-center gap-3 rounded-xl border border-dashed border-white/[0.06] px-3 py-2.5 text-slate-600"
+                    >
+                      <span className="grid h-8 w-8 place-items-center rounded-full border border-dashed border-white/[0.08] text-[11px]">
+                        +
+                      </span>
+                      <span className="text-[11px]">Waiting for a player…</span>
+                    </div>
+                  ),
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+                <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                  House rules
+                </div>
+                <div className="mt-2.5 space-y-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">Starting cash</span>
+                    <span className="font-mono font-semibold text-emerald-300">${settings.startingCash}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">Free parking</span>
+                    <span className="text-slate-300">{settings.freeParkingJackpot ? 'Jackpot' : 'Off'}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">GO salary</span>
+                    <span className="text-slate-300">{settings.doubleMoneyOnGo ? 'Double' : 'Standard'}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">Auctions</span>
+                    <span className="text-slate-300">{settings.noAuctions ? 'Off' : 'On'}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">Buildings</span>
+                    <span className="text-slate-300">{settings.houseLimit}H · {settings.hotelLimit} hotels</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+                <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                  Quick tips
+                </div>
+                <ul className="mt-2 space-y-1.5 text-[10.5px] leading-relaxed text-slate-500">
+                  <li>Tap any property on the board for rent details.</li>
+                  <li>Trade and manage properties from the side panel.</li>
+                  <li>The host starts once at least two players join.</li>
+                </ul>
+              </div>
             </div>
           </div>
 
-          <div className="mb-6">
-            <h2 className="text-lg font-semibold mb-2">Settings</h2>
-            <div className="grid grid-cols-2 gap-2 text-sm text-gray-300">
-              <div>Starting Cash:</div>
-              <div className="font-mono">${lobbyData.settings.startingCash}</div>
-              <div>Free Parking Jackpot:</div>
-              <div>{lobbyData.settings.freeParkingJackpot ? 'On' : 'Off'}</div>
-              <div>Double Money on GO:</div>
-              <div>{lobbyData.settings.doubleMoneyOnGo ? 'On' : 'Off'}</div>
-              <div>Auctions:</div>
-              <div>{lobbyData.settings.noAuctions ? 'Off' : 'On'}</div>
-            </div>
+          <div className="border-t border-white/[0.07] p-5 sm:px-7">
+            {isHost ? (
+              <button
+                className="btn-gold w-full py-3"
+                onClick={handleStart}
+                disabled={lobbyData.players.length < 2}
+              >
+                {lobbyData.players.length < 2
+                  ? 'Waiting for at least 2 players…'
+                  : `Start game · ${lobbyData.players.length} players`}
+              </button>
+            ) : (
+              <div className="flex items-center justify-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-4 py-3 text-[11px] text-slate-400">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-600 border-t-emerald-400" />
+                Waiting for the host to start the game…
+              </div>
+            )}
+            <p className="mt-3 text-center text-[9.5px] text-slate-600">
+              Everyone currently in the room will be dealt into the same table.
+            </p>
           </div>
-
-          {isHost && (
-            <button
-              className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-6 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-              onClick={handleStart}
-              disabled={lobbyData.players.length < 2}
-            >
-              {lobbyData.players.length < 2 ? 'Waiting for players...' : 'Start Game'}
-            </button>
-          )}
-
-          {!isHost && (
-            <div className="text-center text-gray-400 py-3">
-              Waiting for host to start the game...
-            </div>
-          )}
         </div>
       </div>
     </div>

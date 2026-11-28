@@ -129,7 +129,7 @@ export function OnlinePropertyManager({ game, playerId, isOpen, onClose }: Panel
         )}
       </div>
 
-      <div className="mt-4 pt-3 border-t border-gray-700 flex justify-end">
+      <div className="mt-4 pt-3 border-t border-gray-700 flex justify-start">
         <button
           className="text-gray-400 hover:text-white text-sm transition py-2 px-4"
           onClick={onClose}
@@ -191,30 +191,14 @@ function PropertyRow({
       )}
 
       {!mortgaged && property && (
-        <>
-          <button
-            className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded transition disabled:opacity-30"
-            onClick={onBuild}
-            disabled={!canBuild}
-            title={
-              canBuild
-                ? property.houses === 4
-                  ? 'Build hotel'
-                  : 'Build house'
-                : 'Must own full color group and have buildings available'
-            }
-          >
-            {property.houses === 4 ? '+Hotel' : '+Build'}
-          </button>
-          <button
-            className="text-xs bg-yellow-600 hover:bg-yellow-700 text-white px-2 py-1 rounded transition disabled:opacity-30"
-            onClick={onSell}
-            disabled={property.houses === 0 && !property.isHotel}
-            title="Sell building"
-          >
-            -Sell
-          </button>
-        </>
+        <button
+          className="text-xs bg-yellow-600 hover:bg-yellow-700 text-white px-2 py-1 rounded transition disabled:opacity-30"
+          onClick={onSell}
+          disabled={property.houses === 0 && !property.isHotel}
+          title="Sell building"
+        >
+          -Sell
+        </button>
       )}
 
       {!mortgaged ? (
@@ -232,6 +216,23 @@ function PropertyRow({
           title={`Unmortgage for $${Math.ceil(tile.mortgageValue * 1.1)}`}
         >
           Unmortgage
+        </button>
+      )}
+
+      {!mortgaged && property && (
+        <button
+          className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded transition disabled:opacity-30"
+          onClick={onBuild}
+          disabled={!canBuild}
+          title={
+            canBuild
+              ? property.houses === 4
+                ? 'Build hotel'
+                : 'Build house'
+              : 'Must own full color group and have buildings available'
+          }
+        >
+          {property.houses === 4 ? '+Hotel' : '+Build'}
         </button>
       )}
     </div>
@@ -300,16 +301,7 @@ export function OnlineTradePanel({ game, playerId, isOpen, onClose }: PanelProps
             From: {game.players.find((p) => p.id === pendingTrade.fromPlayerId)?.name ?? 'Player'}
           </div>
           <TradeSummary game={game} trade={pendingTrade} />
-          <div className="flex gap-2">
-            <button
-              className="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold py-1.5 px-4 rounded-lg transition"
-              onClick={() => {
-                emitEvent('game:trade-accept');
-                onClose();
-              }}
-            >
-              Accept
-            </button>
+          <div className="flex justify-end gap-2">
             <button
               className="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold py-1.5 px-4 rounded-lg transition"
               onClick={() => {
@@ -318,6 +310,15 @@ export function OnlineTradePanel({ game, playerId, isOpen, onClose }: PanelProps
               }}
             >
               Reject
+            </button>
+            <button
+              className="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold py-1.5 px-4 rounded-lg transition"
+              onClick={() => {
+                emitEvent('game:trade-accept');
+                onClose();
+              }}
+            >
+              Accept
             </button>
           </div>
         </div>
@@ -465,7 +466,7 @@ export function OnlineTradePanel({ game, playerId, isOpen, onClose }: PanelProps
         </>
       )}
 
-      <div className="mt-4 pt-3 border-t border-gray-700 flex justify-end">
+      <div className="mt-4 pt-3 border-t border-gray-700 flex justify-start">
         <button
           className="text-gray-400 hover:text-white text-sm transition py-2 px-4"
           onClick={onClose}
@@ -642,12 +643,14 @@ export function OnlineCardModal({
           <div className="text-lg font-bold text-yellow-400 mb-4">Get Out of Jail Free</div>
         )}
 
-        <button
-          className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg transition"
-          onClick={onClose}
-        >
-          OK
-        </button>
+        <div className="flex justify-end">
+          <button
+            className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg transition"
+            onClick={onClose}
+          >
+            OK
+          </button>
+        </div>
       </div>
     </Modal>
   );
@@ -680,47 +683,80 @@ export function OnlineAuctionPanel({
     parsedBid <= (player?.money ?? 0);
 
   return (
-    <div className="bg-gray-800 rounded-lg p-4 border border-yellow-700/50">
-      <div className="flex items-center gap-2 text-yellow-400 text-sm font-semibold mb-2">
-        <span className="w-2 h-2 bg-yellow-500 rounded-full animate-pulse" />
-        Auction: {property?.name ?? auction.propertyId}
-      </div>
-      <div className="text-xs text-gray-400 mb-3">
-        Current bid: <span className="text-white font-mono">${auction.currentBid}</span>
-        {bidderName ? ` by ${bidderName}` : ' (no bids yet)'} · Minimum raise: ${minimumBid}
-      </div>
-
-      {isParticipant ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="number"
-            min={minimumBid}
-            max={player?.money ?? 0}
-            value={bid}
-            onChange={(event) => setBid(event.target.value)}
-            placeholder={`${minimumBid}`}
-            className="w-28 bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white"
-          />
-          <button
-            className="bg-green-600 hover:bg-green-700 text-white text-sm font-semibold py-2 px-4 rounded-lg transition disabled:opacity-40"
-            onClick={() => {
-              emitEvent('game:auction-bid', { amount: parsedBid });
-              setBid('');
-            }}
-            disabled={!canBid}
-          >
-            Bid
-          </button>
-          <button
-            className="bg-gray-600 hover:bg-gray-700 text-white text-sm font-semibold py-2 px-4 rounded-lg transition"
-            onClick={() => emitEvent('game:pass-auction')}
-          >
-            Pass
-          </button>
+    <div className="ui-panel border-amber-300/20">
+      <div className="ui-panel-header">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" />
+          </span>
+          <span className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-200">
+            Auction · {property?.name ?? auction.propertyId}
+          </span>
         </div>
-      ) : (
-        <div className="text-sm text-gray-400 italic">Waiting for auction to finish...</div>
-      )}
+      </div>
+      <div className="space-y-3 p-3.5">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <div className="text-[8.5px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+              Current bid
+            </div>
+            <div className="font-mono text-xl font-bold leading-none text-white tabular-nums">
+              ${auction.currentBid}
+            </div>
+          </div>
+          <div className="text-right text-[10px] leading-relaxed text-slate-500">
+            {bidderName ? (
+              <>
+                Bid by <span className="text-slate-300">{bidderName}</span>
+              </>
+            ) : (
+              'No bids yet'
+            )}
+            <br />
+            Minimum raise <span className="font-mono text-slate-400">${minimumBid}</span>
+          </div>
+        </div>
+
+        {isParticipant ? (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={minimumBid}
+                max={player?.money ?? 0}
+                value={bid}
+                onChange={(event) => setBid(event.target.value)}
+                placeholder={`${minimumBid}`}
+                className="ui-input min-w-0 flex-1 px-3 py-2 text-[12px]"
+              />
+              <button
+                className="btn-secondary px-4 py-2 text-xs"
+                onClick={() => emitEvent('game:pass-auction')}
+              >
+                Pass
+              </button>
+              <button
+                className="btn-primary px-4 py-2 text-xs"
+                onClick={() => {
+                  emitEvent('game:auction-bid', { amount: parsedBid });
+                  setBid('');
+                }}
+                disabled={!canBid}
+              >
+                Bid
+              </button>
+            </div>
+            <p className="text-[10px] text-slate-500">
+              Bidding with <span className="font-mono text-emerald-300">${player?.money ?? 0}</span> available.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-[11px] text-slate-400">
+            Waiting for the auction to finish…
+          </div>
+        )}
+      </div>
     </div>
   );
 }

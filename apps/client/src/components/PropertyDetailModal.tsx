@@ -166,22 +166,63 @@ export function PropertyDetailModal() {
         </div>
       )}
 
-      {/* Action buttons */}
-      <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-gray-700">
-        {canBuy && (
-          <button
-            className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition"
-            onClick={() => {
-              buyProperty();
-              closeModal();
-            }}
-          >
-            Buy ${getPrice(tile)}
-          </button>
-        )}
+      {/* Action buttons — dismiss on the left, positive actions on the right */}
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-700 pt-4">
+        <button
+          className="text-gray-400 hover:text-white text-sm transition py-2 px-4"
+          onClick={closeModal}
+        >
+          Close
+        </button>
 
-        {isCurrentPlayerOwner && tile.type === 'property' && (
-          <>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {isCurrentPlayerOwner && tile.type === 'property' && (
+            <>
+              <button
+                className="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold py-2 px-4 rounded-lg transition disabled:opacity-40"
+                onClick={() => {
+                  sellHouse(tile.id);
+                  closeModal();
+                }}
+                disabled={(tile as PropertyTile).houses === 0 && !(tile as PropertyTile).isHotel}
+              >
+                Sell Building
+              </button>
+            </>
+          )}
+
+          {isCurrentPlayerOwner && (
+            <>
+              {!(tile as PropertyTile | RailroadTile | UtilityTile).isMortgaged ? (
+                <button
+                  className="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition"
+                  onClick={() => {
+                    mortgage(tile.id);
+                    closeModal();
+                  }}
+                >
+                  Mortgage
+                </button>
+              ) : (
+                <button
+                  className="bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2 px-4 rounded-lg transition disabled:opacity-40"
+                  onClick={() => {
+                    unmortgage(tile.id);
+                    closeModal();
+                  }}
+                  disabled={
+                    !currentPlayer ||
+                    currentPlayer.money <
+                      Math.ceil((tile as PropertyTile | RailroadTile | UtilityTile).mortgageValue * 1.1)
+                  }
+                >
+                  Unmortgage
+                </button>
+              )}
+            </>
+          )}
+
+          {isCurrentPlayerOwner && tile.type === 'property' && (
             <button
               className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition disabled:opacity-40"
               onClick={() => {
@@ -197,56 +238,20 @@ export function PropertyDetailModal() {
             >
               Build House
             </button>
+          )}
+
+          {canBuy && (
             <button
-              className="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold py-2 px-4 rounded-lg transition disabled:opacity-40"
+              className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition"
               onClick={() => {
-                sellHouse(tile.id);
+                buyProperty();
                 closeModal();
               }}
-              disabled={(tile as PropertyTile).houses === 0 && !(tile as PropertyTile).isHotel}
             >
-              Sell Building
+              Buy ${getPrice(tile)}
             </button>
-          </>
-        )}
-
-        {isCurrentPlayerOwner && (
-          <>
-            {!(tile as PropertyTile | RailroadTile | UtilityTile).isMortgaged ? (
-              <button
-                className="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition"
-                onClick={() => {
-                  mortgage(tile.id);
-                  closeModal();
-                }}
-              >
-                Mortgage
-              </button>
-            ) : (
-              <button
-                className="bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2 px-4 rounded-lg transition disabled:opacity-40"
-                onClick={() => {
-                  unmortgage(tile.id);
-                  closeModal();
-                }}
-                disabled={
-                  !currentPlayer ||
-                  currentPlayer.money <
-                    Math.ceil((tile as PropertyTile | RailroadTile | UtilityTile).mortgageValue * 1.1)
-                }
-              >
-                Unmortgage
-              </button>
-            )}
-          </>
-        )}
-
-        <button
-          className="ml-auto text-gray-400 hover:text-white text-sm transition py-2 px-4"
-          onClick={closeModal}
-        >
-          Close
-        </button>
+          )}
+        </div>
       </div>
     </Modal>
   );
