@@ -113,7 +113,7 @@ Vite only exposes variables prefixed with `VITE_` to browser code. Do not put se
 | `pnpm build:packages` | Build only `shared`, `config`, and `game-engine` |
 | `pnpm start` | Run the built server from `apps/server/dist` |
 | `pnpm preview` | Preview the built client with Vite |
-| `pnpm typecheck` | Type-check every workspace |
+| `pnpm typecheck` | Build shared packages, then type-check every workspace |
 | `pnpm lint` | Run ESLint across the repo |
 | `pnpm test` | Run the Vitest suite once |
 | `pnpm test:watch` | Run Vitest in watch mode |
