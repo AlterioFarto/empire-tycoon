@@ -9,5 +9,3 @@ dist/
 coverage/
 .vite/
 .turbo/
-project-for-claude.txt
-repomix-output.xml

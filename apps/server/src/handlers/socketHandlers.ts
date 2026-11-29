@@ -176,6 +176,14 @@ export function registerSocketHandlers(io: SocketIOServer): void {
         return;
       }
 
+      if (lobby.getPlayers().some(p => p.color === playerColor)) {
+        socket.emit('error', {
+          message: 'This color is already taken. Please choose a different color.',
+          code: 'COLOR_TAKEN',
+        });
+        return;
+      }
+
       const success = lobby.addPlayer(stableId, (playerName as string).trim(), playerColor as PlayerColor);
       if (!success) {
         socket.emit('error', { message: 'Could not join lobby', code: 'JOIN_FAILED' });

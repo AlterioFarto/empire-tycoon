@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import type { PlayerColor } from '@monopoly/shared';
+import type { GameSettings, PlayerColor } from '@monopoly/shared';
 import { useGameStore } from '../store/gameStore.js';
 import { useSocket, emitEvent, getStablePlayerId } from '../hooks/useSocket.js';
 import { PLAYER_COLORS, playerInitials } from '../lib/ui.js';
+import { SettingsModal } from '../components/SettingsModal.js';
 
 export function LobbyPage() {
   const { code } = useParams<{ code: string }>();
@@ -17,6 +18,7 @@ export function LobbyPage() {
   const error = useGameStore((s) => s.error);
   const autoJoinAttempted = useRef(false);
   const [copied, setCopied] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   useEffect(() => {
     if (code) setLobbyCode(code);
@@ -71,6 +73,10 @@ export function LobbyPage() {
 
   function handleStart() {
     emitEvent('lobby:start-game', {});
+  }
+
+  function handleSaveRules(draft: Partial<GameSettings>) {
+    emitEvent('lobby:update-settings', { settings: draft });
   }
 
   function handleLeave() {
@@ -239,8 +245,18 @@ export function LobbyPage() {
 
             <div className="space-y-4">
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
-                <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                  House rules
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                    House rules
+                  </div>
+                  {isHost && (
+                    <button
+                      className="text-[9.5px] font-semibold text-amber-300 transition hover:text-amber-200"
+                      onClick={() => setRulesOpen(true)}
+                    >
+                      Edit
+                    </button>
+                  )}
                 </div>
                 <div className="mt-2.5 space-y-2 text-[11px]">
                   <div className="flex items-center justify-between gap-2">
@@ -302,6 +318,13 @@ export function LobbyPage() {
           </div>
         </div>
       </div>
+
+      <SettingsModal
+        isOpen={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+        settings={settings}
+        onSave={handleSaveRules}
+      />
     </div>
   );
 }

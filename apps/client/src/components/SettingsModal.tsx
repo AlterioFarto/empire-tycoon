@@ -3,26 +3,49 @@ import { useLocalGameStore } from '../store/localGameStore.js';
 import { Modal } from './Modal.js';
 import type { GameSettings } from '@monopoly/shared';
 
-export function SettingsModal() {
-  const isOpen = useLocalGameStore((s) => s.activeModal === 'settings');
-  const closeModal = useLocalGameStore((s) => s.closeModal);
-  const settings = useLocalGameStore((s) => s.settings);
-  const updateSettings = useLocalGameStore((s) => s.updateSettings);
+interface SettingsModalProps {
+  isOpen?: boolean;
+  onClose?: () => void;
+  settings?: GameSettings;
+  onSave?: (draft: Partial<GameSettings>) => void;
+  isInGame?: boolean;
+}
+
+export function SettingsModal({
+  isOpen: controlledOpen,
+  onClose,
+  settings: settingsProp,
+  onSave,
+  isInGame: isInGameProp,
+}: SettingsModalProps = {}) {
+  const localOpen = useLocalGameStore((s) => s.activeModal === 'settings');
+  const closeLocalModal = useLocalGameStore((s) => s.closeModal);
+  const localSettings = useLocalGameStore((s) => s.settings);
+  const updateLocalSettings = useLocalGameStore((s) => s.updateSettings);
   const game = useLocalGameStore((s) => s.game);
 
   const [draft, setDraft] = useState<Partial<GameSettings>>({});
 
+  const isOpen = controlledOpen ?? localOpen;
+
   if (!isOpen) return null;
 
+  const settings = settingsProp ?? localSettings;
   const current = { ...settings, ...draft };
-  const isInGame = !!game;
+  const isInGame = isInGameProp ?? !!game;
+
+  function handleClose() {
+    setDraft({});
+    (onClose ?? closeLocalModal)();
+  }
 
   function handleSave() {
     if (Object.keys(draft).length > 0) {
-      updateSettings(draft);
+      if (onSave) onSave(draft);
+      else updateLocalSettings(draft);
       setDraft({});
     }
-    closeModal();
+    (onClose ?? closeLocalModal)();
   }
 
   function update<K extends keyof GameSettings>(key: K, value: GameSettings[K]) {
@@ -30,7 +53,7 @@ export function SettingsModal() {
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={closeModal} title="House Rules" size="md">
+    <Modal isOpen={isOpen} onClose={handleClose} title="House Rules" size="md">
       <div className="space-y-5">
         {/* Starting Cash */}
         <SettingRow
@@ -97,7 +120,7 @@ export function SettingsModal() {
           description="Maximum houses available in the bank"
         >
           <div className="flex items-center gap-2">
-            {[16, 32, 48].map((limit) => (
+            {[16, 24, 32].map((limit) => (
               <button
                 key={limit}
                 className={`text-xs px-3 py-1.5 rounded-lg transition ${
@@ -120,7 +143,7 @@ export function SettingsModal() {
           description="Maximum hotels available in the bank"
         >
           <div className="flex items-center gap-2">
-            {[8, 12, 16].map((limit) => (
+            {[8, 10, 12].map((limit) => (
               <button
                 key={limit}
                 className={`text-xs px-3 py-1.5 rounded-lg transition ${
@@ -147,7 +170,7 @@ export function SettingsModal() {
       <div className="mt-6 pt-4 border-t border-gray-700 flex justify-end gap-2">
         <button
           className="text-gray-400 hover:text-white text-sm transition py-2 px-4"
-          onClick={closeModal}
+          onClick={handleClose}
         >
           Cancel
         </button>
