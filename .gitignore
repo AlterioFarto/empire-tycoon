@@ -1,10 +1,13 @@
 node_modules/
 dist/
 .env
-.env.local
+.env.*
+!.env.example
 *.log
+*.tsbuildinfo
 .DS_Store
 coverage/
+.vite/
 .turbo/
 project-for-claude.txt
 repomix-output.xml

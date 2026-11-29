@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { GameState, GameSettings, PlayerColor, DiceRoll, MonopolyCard, PropertyTile, RailroadTile, UtilityTile } from '@monopoly/shared';
+import { DEFAULT_GAME_SETTINGS } from '@monopoly/config';
 import { MonopolyEngine } from '@monopoly/game-engine';
 import { movementDuration, movementSteps } from '../lib/ui.js';
 
@@ -160,15 +161,7 @@ export const useLocalGameStore = create<LocalGameStore>((set, get) => ({
   phase: 'setup',
   players: [],
   settings: {
-    startingCash: 1500,
-    maxPlayers: 8,
-    freeParkingJackpot: false,
-    doubleMoneyOnGo: false,
-    noAuctions: false,
-    auctionType: 'standard',
-    houseLimit: 32,
-    hotelLimit: 12,
-    turnTimeout: 60000,
+    ...DEFAULT_GAME_SETTINGS,
     allowSpectators: false,
   },
   game: null,
@@ -433,6 +426,7 @@ export const useLocalGameStore = create<LocalGameStore>((set, get) => ({
   payJailFine: () => {
     const state = get();
     if (!state.game?.currentTurn) return;
+    if (state.animation.isRolling || state.animation.isMoving) return;
     const game = engine.payJail(state.game, state.game.currentTurn.playerId);
     set({ game });
   },
@@ -440,6 +434,7 @@ export const useLocalGameStore = create<LocalGameStore>((set, get) => ({
   useJailCard: () => {
     const state = get();
     if (!state.game?.currentTurn) return;
+    if (state.animation.isRolling || state.animation.isMoving) return;
     const game = engine.useGetOutOfJail(state.game, state.game.currentTurn.playerId);
     set({ game });
   },
@@ -450,39 +445,55 @@ export const useLocalGameStore = create<LocalGameStore>((set, get) => ({
     if (state.animation.isRolling || state.animation.isMoving) return;
 
     const playerId = state.game.currentTurn.playerId;
-    const before = state.game.players.find((p) => p.id === playerId);
-    const logStart = state.game.logs.length;
-    const { game, roll } = engine.rollForJail(state.game, playerId);
 
-    // A jail roll may move the player onto a card tile; surface it for the card modal.
-    const drawnCard = findDrawnCard(game, logStart);
-    const after = game.players.find((p) => p.id === playerId);
-    const moved = Boolean(before && after && !after.inJail && before.position !== after.position);
+    // Always show the dice animation, even when the roll fails to release.
+    set({ animation: { ...state.animation, isRolling: true }, lastDrawnCard: null });
 
-    if (moved && before && after) {
-      const steps = movementSteps(before.position, after.position, game.tiles.length || 40);
-      set({
-        game,
-        lastRoll: roll,
-        lastDrawnCard: drawnCard,
-        animation: {
-          isRolling: false,
-          isMoving: true,
-          moveFrom: before.position,
-          moveTo: after.position,
-          movePlayerId: playerId,
-        },
-      });
-      setTimeout(() => {
-        const s = get();
-        if (!s.animation.isMoving || s.animation.movePlayerId !== playerId) return;
+    setTimeout(() => {
+      const s = get();
+      // Cancelled (reset / another action) while the dice were spinning.
+      if (!s.animation.isRolling) return;
+      if (!s.game?.currentTurn || s.game.currentTurn.playerId !== playerId) {
         set({ animation: idleAnimation() });
-      }, movementDuration(steps) + 80);
-    } else {
-      set({ game, lastRoll: roll, lastDrawnCard: drawnCard, animation: idleAnimation() });
-    }
+        return;
+      }
 
-    if (drawnCard) get().openModal('card');
+      const before = s.game.players.find((p) => p.id === playerId);
+      const logStart = s.game.logs.length;
+      const { game, roll } = engine.rollForJail(s.game, playerId);
+
+      // A jail roll may move the player onto a card tile; surface it for the card modal.
+      const drawnCard = findDrawnCard(game, logStart);
+      const after = game.players.find((p) => p.id === playerId);
+      const moved = Boolean(before && after && !after.inJail && before.position !== after.position);
+
+      if (moved && before && after) {
+        const steps = movementSteps(before.position, after.position, game.tiles.length || 40);
+        set({
+          game,
+          lastRoll: roll,
+          lastDrawnCard: drawnCard,
+          animation: {
+            isRolling: false,
+            isMoving: true,
+            moveFrom: before.position,
+            moveTo: after.position,
+            movePlayerId: playerId,
+          },
+        });
+        setTimeout(() => {
+          const current = get();
+          if (!current.animation.isMoving || current.animation.movePlayerId !== playerId) return;
+          set({ animation: idleAnimation() });
+        }, movementDuration(steps) + 80);
+      } else {
+        // Failed roll: engine keeps the turn in "end-turn" so the player can
+        // confirm the result and press End Turn manually.
+        set({ game, lastRoll: roll, lastDrawnCard: drawnCard, animation: idleAnimation() });
+      }
+
+      if (drawnCard) get().openModal('card');
+    }, 600);
   },
 
   endTurn: () => {

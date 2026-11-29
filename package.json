@@ -1,14 +1,18 @@
 {
-  "name": "monopoly",
+  "name": "empire-tycoon",
   "private": true,
   "version": "0.1.0",
-  "description": "Online multiplayer Monopoly game",
+  "description": "Empire Tycoon — a Monopoly-inspired online and local multiplayer board game",
   "scripts": {
-    "dev": "concurrently \"pnpm --filter @monopoly/server dev\" \"pnpm --filter @monopoly/client dev\"",
-    "build": "pnpm --filter @monopoly/shared build && pnpm --filter @monopoly/game-engine build && pnpm --filter @monopoly/config build && pnpm --filter @monopoly/server build && pnpm --filter @monopoly/client build",
+    "dev": "pnpm run build:packages && concurrently -k -n shared,config,engine,server,client -c gray,gray,gray,blue,green \"pnpm --filter @monopoly/shared dev\" \"pnpm --filter @monopoly/config dev\" \"pnpm --filter @monopoly/game-engine dev\" \"pnpm --filter @monopoly/server dev\" \"pnpm --filter @monopoly/client dev\"",
+    "build": "pnpm run build:packages && pnpm --filter @monopoly/server build && pnpm --filter @monopoly/client build",
+    "build:packages": "pnpm --filter @monopoly/shared build && pnpm --filter @monopoly/config build && pnpm --filter @monopoly/game-engine build",
+    "start": "pnpm --filter @monopoly/server start",
+    "preview": "pnpm --filter @monopoly/client preview",
     "setup": "pnpm install && pnpm run build",
     "lint": "eslint .",
-    "format": "prettier --write \"**/*.{ts,tsx,json,css,md}\"",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,json,css,md,yml,yaml}\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "pnpm -r --if-present typecheck"

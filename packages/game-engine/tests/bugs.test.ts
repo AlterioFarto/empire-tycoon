@@ -66,13 +66,22 @@ describe('Bug 2 — Jail roll: one attempt per turn, tile resolved on release', 
     return game;
   }
 
-  it('failed roll ends the turn (no re-roll in same turn)', () => {
+  it('failed roll keeps the turn for a manual end turn (no re-roll)', () => {
     const game = jailedGame(0);
     mockRoll(2, 3); // not doubles
-    const { game: after } = engine.rollForJail(game, 'p1');
-    expect(after.currentTurn!.playerId).toBe('p2'); // turn passed on
+    const { game: after, roll } = engine.rollForJail(game, 'p1');
+    expect(roll.total).toBe(5);
+    expect(after.currentTurn!.playerId).toBe('p1'); // turn is not passed automatically
+    expect(after.currentTurn!.phase).toBe('end-turn');
     const alice = after.players.find(p => p.id === 'p1')!;
     expect(alice.jailTurns).toBe(1);
+
+    // Re-rolling is blocked until the player ends the turn.
+    const again = engine.rollForJail(after, 'p1').game;
+    expect(again.players.find(p => p.id === 'p1')!.jailTurns).toBe(1);
+
+    const ended = engine.endTurn(after, 'p1');
+    expect(ended.currentTurn!.playerId).toBe('p2');
   });
 
   it('doubles releases the player, moves them, and resolves the tile (no extra roll)', () => {

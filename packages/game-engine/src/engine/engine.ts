@@ -710,14 +710,16 @@ export class MonopolyEngine implements GameEngine {
     const result = processJailRoll(player, roll);
 
     if (result.action === 'stayed') {
-      // One failed attempt consumes this turn — pass to the next player.
+      // One failed attempt consumes this turn's roll, but the player keeps the
+      // turn so they can review the result and end it manually.
       const log = createLogEntry('jail', playerId, `${player.name} stayed in Jail (turn ${result.player.jailTurns}).`, { roll });
       const withLog: GameState = {
         ...game,
         players: updatePlayerInState(game.players, result.player),
+        currentTurn: setPhase(game.currentTurn, 'end-turn'),
         logs: [...game.logs, log],
       };
-      return { game: this.getNextPlayer(withLog), roll };
+      return { game: withLog, roll };
     }
 
     // Released from jail (rolled doubles) or paid the fine after 3 failed turns.

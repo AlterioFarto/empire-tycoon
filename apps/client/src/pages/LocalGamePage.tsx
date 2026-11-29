@@ -152,17 +152,17 @@ export function LocalGamePage() {
 
       {isJailOptions && (
         <>
-          <button className="btn-gold w-full" onClick={payJailFine}>
+          <button className="btn-gold w-full" onClick={payJailFine} disabled={isAnimating}>
             Pay $50 fine
           </button>
           <button
             className="btn-secondary w-full"
             onClick={useJailCard}
-            disabled={(currentPlayer?.getOutOfJailCards ?? 0) <= 0}
+            disabled={isAnimating || (currentPlayer?.getOutOfJailCards ?? 0) <= 0}
           >
             Use jail card
           </button>
-          <button className="btn-blue w-full" onClick={rollForJail}>
+          <button className="btn-blue w-full" onClick={rollForJail} disabled={isAnimating}>
             Roll for doubles
           </button>
         </>

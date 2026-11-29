@@ -1,5 +1,6 @@
 import type { Lobby, Player, GameSettings, PlayerColor } from '@monopoly/shared';
-import { LOBBY_CODE_LENGTH, DEFAULT_SETTINGS } from '@monopoly/shared';
+import { LOBBY_CODE_LENGTH } from '@monopoly/shared';
+import { DEFAULT_GAME_SETTINGS } from '@monopoly/config';
 import { v4 as uuid } from 'uuid';
 
 const ACTIVE_LOBBIES = new Map<string, LobbyManager>();
@@ -32,7 +33,7 @@ export class LobbyManager {
       hostId,
       players: [],
       spectators: [],
-      settings: { ...DEFAULT_SETTINGS, ...settings },
+      settings: { ...DEFAULT_GAME_SETTINGS, ...settings },
       status: 'open',
       createdAt: Date.now(),
     };

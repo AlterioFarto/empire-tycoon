@@ -1,17 +1,9 @@
 import type { GameSettings } from '@monopoly/shared';
+import { DEFAULT_SETTINGS } from '@monopoly/shared';
 
-export const DEFAULT_GAME_SETTINGS: GameSettings = {
-  startingCash: 1500,
-  maxPlayers: 8,
-  freeParkingJackpot: false,
-  doubleMoneyOnGo: false,
-  noAuctions: false,
-  auctionType: 'standard',
-  houseLimit: 32,
-  hotelLimit: 12,
-  turnTimeout: 60000,
-  allowSpectators: true,
-};
+// Keep the shared defaults as the single source of truth so the server,
+// local client, and game engine cannot drift apart.
+export const DEFAULT_GAME_SETTINGS: GameSettings = { ...DEFAULT_SETTINGS };
 
 export function mergeSettings(base: GameSettings, overrides: Partial<GameSettings>): GameSettings {
   return { ...base, ...overrides };

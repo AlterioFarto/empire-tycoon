@@ -4,7 +4,9 @@ import { io } from 'socket.io-client';
 import type { DiceRoll, GameState, Lobby, MonopolyCard } from '@monopoly/shared';
 import { useGameStore } from '../store/gameStore.js';
 
-const SOCKET_URL = 'http://localhost:4000';
+// Empty by default so the browser uses the Vite proxy in development and the
+// same origin in production. Set VITE_SERVER_URL to connect to another host.
+const SOCKET_URL = import.meta.env.VITE_SERVER_URL?.trim() || undefined;
 
 let globalSocket: Socket | null = null;
 let listenersRegistered = false;
