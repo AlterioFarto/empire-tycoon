@@ -20,6 +20,7 @@ import {
 import { formatMoney, movementDuration, movementSteps, phaseLabel } from '../lib/ui.js';
 import {
   OnlineAuctionPanel,
+  OnlineBuyModal,
   OnlineCardModal,
   OnlinePropertyManager,
   OnlineTradePanel,
@@ -485,6 +486,8 @@ export function GamePage() {
         isOpen={activePanel === 'trade'}
         onClose={() => setActivePanel(null)}
       />
+
+      <OnlineBuyModal game={game} playerId={playerId} />
 
       <OnlineCardModal card={lastDrawnCard} onClose={() => setLastDrawnCard(null)} />
     </>

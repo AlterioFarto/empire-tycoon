@@ -326,7 +326,7 @@ export function registerSocketHandlers(io: SocketIOServer): void {
           .slice(game.logs.length)
           .find(log => log.type === 'card' && log.data?.card);
         if (cardLog?.data?.card) {
-          io.to(currentLobbyId!).emit('game:card-drawn', {
+          socket.emit('game:card-drawn', {
             playerId: stable,
             card: cardLog.data.card,
           });
@@ -579,7 +579,7 @@ export function registerSocketHandlers(io: SocketIOServer): void {
           .slice(game.logs.length)
           .find(log => log.type === 'card' && log.data?.card);
         if (cardLog?.data?.card) {
-          io.to(currentLobbyId!).emit('game:card-drawn', {
+          socket.emit('game:card-drawn', {
             playerId: stable,
             card: cardLog.data.card,
           });

@@ -656,6 +656,104 @@ export function OnlineCardModal({
   );
 }
 
+export function OnlineBuyModal({
+  game,
+  playerId,
+}: {
+  game: GameState;
+  playerId: string | null;
+}) {
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const turn = game.currentTurn;
+  const player = playerId ? game.players.find((p) => p.id === playerId) : null;
+  const active =
+    !!turn && turn.playerId === playerId && turn.phase === 'deciding-buy' && !!player;
+  const decisionKey = active && turn && player
+    ? `${turn.playerId}:${player.position}:${game.logs.length}`
+    : null;
+
+  if (!active || !player) return null;
+
+  const tile = game.tiles[player.position];
+  if (!tile || !isOwnable(tile) || tile.ownerId != null) return null;
+
+  const canAfford = player.money >= tile.price;
+  const isOpen = decisionKey !== dismissedKey;
+
+  function handleDecline() {
+    setDismissedKey(decisionKey);
+    emitEvent('game:decline-property');
+  }
+
+  function handleBuy() {
+    setDismissedKey(decisionKey);
+    emitEvent('game:buy-property');
+  }
+
+  return (
+    <Modal isOpen={isOpen} onClose={() => setDismissedKey(decisionKey)} title={`Buy ${tile.name}?`} size="md">
+      <div className="space-y-4">
+        {tile.type === 'property' && (
+          <div
+            className="h-2 -mx-5 -mt-4 mb-2 rounded-t"
+            style={{ backgroundColor: COLOR_MAP[tile.color] ?? '#6b7280' }}
+          />
+        )}
+
+        <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-3">
+          <span className="text-sm text-slate-400">Price</span>
+          <span className="font-mono text-xl font-bold text-emerald-300">${tile.price}</span>
+        </div>
+
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-slate-500">Your cash</span>
+          <span className={`font-mono ${canAfford ? 'text-slate-200' : 'text-red-300'}`}>
+            ${player.money}
+          </span>
+        </div>
+
+        {tile.type === 'property' && (
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-2">
+              <span className="text-slate-500">Base rent</span>
+              <span className="font-mono text-slate-200">${tile.rent}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-2">
+              <span className="text-slate-500">House cost</span>
+              <span className="font-mono text-slate-200">${tile.houseCost}</span>
+            </div>
+          </div>
+        )}
+
+        {tile.type === 'railroad' && (
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            Rent rises with each railroad you own.
+          </p>
+        )}
+
+        {tile.type === 'utility' && (
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            Rent is 4x the dice roll with one utility, 10x with both.
+          </p>
+        )}
+
+        <div className="flex items-center justify-end gap-2 border-t border-white/[0.07] pt-3">
+          <button className="btn-secondary px-4 py-2 text-xs" onClick={handleDecline}>
+            {game.settings.noAuctions ? 'Decline' : 'Send to auction'}
+          </button>
+          <button
+            className="btn-primary px-4 py-2 text-xs"
+            onClick={handleBuy}
+            disabled={!canAfford}
+          >
+            Buy ${tile.price}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function OnlineAuctionPanel({
   game,
   playerId,
