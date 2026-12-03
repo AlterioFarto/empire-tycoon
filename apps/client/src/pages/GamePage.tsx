@@ -190,7 +190,7 @@ export function GamePage() {
     selectedTile.turnKey === `${gameId}:${turnIndex}:${gameCurrentTurn?.playerId ?? ''}`
       ? selectedTile.tileId
       : null;
-  const propertyCardTileId = showBuyCard ? buyTileId : selectedTileId;
+  const propertyCardTileId = selectedTileId ?? (showBuyCard ? buyTileId : null);
 
   function handleLeave() {
     setGame(null);
@@ -220,7 +220,10 @@ export function GamePage() {
   }
 
   function handleClosePropertyCard() {
-    setSelectedTile(null);
+    if (selectedTileId) {
+      setSelectedTile(null);
+      return;
+    }
     if (showBuyCard) setDismissedBuyKey(buyKey);
   }
 

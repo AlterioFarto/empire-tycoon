@@ -314,7 +314,7 @@ function TileView({
   const colorGrad = !corner ? getColorGradient(tile) : null;
   const price = !corner ? getPrice(tile) : null;
   const special = !corner && (tile.type === 'chance' || tile.type === 'community-chest');
-  const isClickable = !corner && hasOwner(tile);
+  const isClickable = !corner && (hasOwner(tile) || special || tile.type === 'tax');
 
   const ownable = hasOwner(tile) ? tile : null;
   const ownerId = ownable?.ownerId ?? null;
