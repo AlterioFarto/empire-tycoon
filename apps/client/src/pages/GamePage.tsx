@@ -163,6 +163,8 @@ export function GamePage() {
   const incomingTrade =
     !!game.tradeOffer && game.tradeOffer.toPlayerId === playerId ? game.tradeOffer : null;
   const activePlayers = game.players.filter((player) => !player.bankrupt).length;
+  const gameId = game.id;
+  const turnIndex = game.turnIndex;
 
   const buyTile = currentPlayer ? game.tiles[currentPlayer.position] ?? null : null;
   const buyTileId =
@@ -173,7 +175,7 @@ export function GamePage() {
       : null;
   const buyKey =
     isDecidingBuy && currentPlayer
-      ? `${currentPlayer.id}:${currentPlayer.position}:${game.logs.length}`
+      ? `${gameId}:${turnIndex}:${currentPlayer.id}:${currentPlayer.position}`
       : null;
   const showBuyCard = Boolean(
     popupsReady &&
@@ -184,7 +186,8 @@ export function GamePage() {
       buyKey !== dismissedBuyKey,
   );
   const selectedTileId =
-    selectedTile && selectedTile.turnKey === (gameCurrentTurn?.playerId ?? '')
+    selectedTile &&
+    selectedTile.turnKey === `${gameId}:${turnIndex}:${gameCurrentTurn?.playerId ?? ''}`
       ? selectedTile.tileId
       : null;
   const propertyCardTileId = showBuyCard ? buyTileId : selectedTileId;
@@ -210,7 +213,10 @@ export function GamePage() {
   }
 
   function handleTileClick(tileId: string) {
-    setSelectedTile({ turnKey: gameCurrentTurn?.playerId ?? '', tileId });
+    setSelectedTile({
+      turnKey: `${gameId}:${turnIndex}:${gameCurrentTurn?.playerId ?? ''}`,
+      tileId,
+    });
   }
 
   function handleClosePropertyCard() {
