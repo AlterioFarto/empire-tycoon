@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BOARD_SIZE } from '@monopoly/shared';
 import { useGameStore } from '../store/gameStore.js';
@@ -74,7 +74,7 @@ export function GamePage() {
   }, [game?.currentTurn?.playerId, setLastRoll, setLastDrawnCard]);
 
   // Derive token movement animations from server state updates.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!game) {
       previousPositions.current = new Map();
       return;
