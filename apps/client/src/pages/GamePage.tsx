@@ -20,11 +20,11 @@ import {
 import { formatMoney, movementDuration, movementSteps, phaseLabel } from '../lib/ui.js';
 import {
   OnlineAuctionPanel,
-  OnlineBuyModal,
-  OnlineCardModal,
+  OnlinePropertyCardModal,
   OnlinePropertyManager,
   OnlineTradePanel,
 } from '../components/OnlineGamePanels.js';
+import { CardPopup } from '../components/CardPopup.js';
 
 type ActivePanel = 'properties' | 'trade' | null;
 
@@ -50,8 +50,13 @@ export function GamePage() {
 
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
   const [boardAnimation, setBoardAnimation] = useState<BoardAnimation>(IDLE_BOARD_ANIMATION);
+  const [popupsReady, setPopupsReady] = useState(true);
+  const [rolling, setRolling] = useState(false);
+  const [selectedTile, setSelectedTile] = useState<{ turnKey: string; tileId: string } | null>(null);
+  const [dismissedBuyKey, setDismissedBuyKey] = useState<string | null>(null);
   const previousPositions = useRef<Map<string, number>>(new Map());
   const animationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const game = useGameStore((s) => s.game);
   const playerId = useGameStore((s) => s.playerId);
@@ -85,7 +90,10 @@ export function GamePage() {
 
     previousPositions.current = new Map(game.players.map((player) => [player.id, player.position]));
 
-    if (!mover) return;
+    if (!mover) {
+      if (!animationTimer.current) setPopupsReady(true);
+      return;
+    }
 
     const from = previous.get(mover.id)!;
     const forward = movementSteps(from, mover.position, BOARD_SIZE);
@@ -94,6 +102,7 @@ export function GamePage() {
     const steps = direction === 'forward' ? forward : backward;
 
     if (animationTimer.current) clearTimeout(animationTimer.current);
+    setPopupsReady(false);
     setBoardAnimation({
       isMoving: true,
       moveFrom: from,
@@ -104,6 +113,7 @@ export function GamePage() {
 
     animationTimer.current = setTimeout(() => {
       setBoardAnimation(IDLE_BOARD_ANIMATION);
+      setPopupsReady(true);
       animationTimer.current = null;
     }, movementDuration(steps) + 120);
   }, [game]);
@@ -111,6 +121,7 @@ export function GamePage() {
   useEffect(
     () => () => {
       if (animationTimer.current) clearTimeout(animationTimer.current);
+      if (rollTimer.current) clearTimeout(rollTimer.current);
     },
     [],
   );
@@ -153,9 +164,58 @@ export function GamePage() {
     !!game.tradeOffer && game.tradeOffer.toPlayerId === playerId ? game.tradeOffer : null;
   const activePlayers = game.players.filter((player) => !player.bankrupt).length;
 
+  const buyTile = currentPlayer ? game.tiles[currentPlayer.position] ?? null : null;
+  const buyTileId =
+    buyTile &&
+    (buyTile.type === 'property' || buyTile.type === 'railroad' || buyTile.type === 'utility') &&
+    !buyTile.ownerId
+      ? buyTile.id
+      : null;
+  const buyKey =
+    isDecidingBuy && currentPlayer
+      ? `${currentPlayer.id}:${currentPlayer.position}:${game.logs.length}`
+      : null;
+  const showBuyCard = Boolean(
+    popupsReady &&
+      !rolling &&
+      !boardAnimation.isMoving &&
+      isDecidingBuy &&
+      buyTileId &&
+      buyKey !== dismissedBuyKey,
+  );
+  const selectedTileId =
+    selectedTile && selectedTile.turnKey === (gameCurrentTurn?.playerId ?? '')
+      ? selectedTile.tileId
+      : null;
+  const propertyCardTileId = showBuyCard ? buyTileId : selectedTileId;
+
   function handleLeave() {
     setGame(null);
     navigate('/', { replace: true });
+  }
+
+  function emitWithRoll(event: string) {
+    setRolling(true);
+    if (rollTimer.current) clearTimeout(rollTimer.current);
+    rollTimer.current = setTimeout(() => {
+      setRolling(false);
+      rollTimer.current = null;
+    }, 600);
+    emitEvent(event);
+  }
+
+  function handleRoll() {
+    if (!canRoll) return;
+    emitWithRoll('game:roll-dice');
+  }
+
+  function handleTileClick(tileId: string) {
+    setSelectedTile({ turnKey: gameCurrentTurn?.playerId ?? '', tileId });
+  }
+
+  function handleClosePropertyCard() {
+    setSelectedTile(null);
+    if (showBuyCard) setDismissedBuyKey(buyKey);
   }
 
   function turnHint(): string {
@@ -210,7 +270,7 @@ export function GamePage() {
           <button className="btn-secondary w-full" onClick={() => emitEvent('game:use-jail-card')}>
             Use jail card
           </button>
-          <button className="btn-blue w-full" onClick={() => emitEvent('game:roll-for-jail')}>
+          <button className="btn-blue w-full" onClick={() => emitWithRoll('game:roll-for-jail')}>
             Roll for doubles
           </button>
         </>
@@ -305,8 +365,8 @@ export function GamePage() {
       {waitingNotice}
       <DiceRollDisplay
         roll={lastRoll}
-        rolling={false}
-        onRoll={() => emitEvent('game:roll-dice')}
+        rolling={rolling}
+        onRoll={handleRoll}
         canRoll={canRoll}
         phase={currentPhase ?? ''}
         hint={turnHint()}
@@ -376,8 +436,8 @@ export function GamePage() {
       {waitingNotice}
       <DiceRollDisplay
         roll={lastRoll}
-        rolling={false}
-        onRoll={() => emitEvent('game:roll-dice')}
+        rolling={rolling}
+        onRoll={handleRoll}
         canRoll={canRoll}
         phase={currentPhase ?? ''}
         hint={turnHint()}
@@ -426,6 +486,7 @@ export function GamePage() {
         tiles={game.tiles}
         players={game.players}
         currentPlayerId={game.currentTurn?.playerId ?? null}
+        onTileClick={handleTileClick}
         animation={boardAnimation}
       />
     </div>
@@ -487,9 +548,21 @@ export function GamePage() {
         onClose={() => setActivePanel(null)}
       />
 
-      <OnlineBuyModal game={game} playerId={playerId} />
+      <OnlinePropertyCardModal
+        game={game}
+        playerId={playerId}
+        tileId={propertyCardTileId}
+        isOpen={Boolean(propertyCardTileId)}
+        onClose={handleClosePropertyCard}
+      />
 
-      <OnlineCardModal card={lastDrawnCard} onClose={() => setLastDrawnCard(null)} />
+      <CardPopup
+        card={lastDrawnCard}
+        isOpen={Boolean(
+          lastDrawnCard && popupsReady && !rolling && !boardAnimation.isMoving,
+        )}
+        onClose={() => setLastDrawnCard(null)}
+      />
     </>
   );
 }

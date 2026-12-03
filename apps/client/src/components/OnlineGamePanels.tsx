@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type {
   GameState,
-  MonopolyCard,
   PropertyTile,
   RailroadTile,
   UtilityTile,
@@ -9,6 +8,7 @@ import type {
 import { AUCTION_MIN_RAISE } from '@monopoly/shared';
 import { emitEvent } from '../hooks/useSocket.js';
 import { Modal } from './Modal.js';
+import { PropertyCardModal } from './PropertyCard.js';
 
 const COLOR_MAP: Record<string, string> = {
   brown: '#8B4513',
@@ -579,178 +579,42 @@ function TradeSummary({
   );
 }
 
-const CARD_COLORS: Record<string, { bg: string; border: string; text: string }> = {
-  chance: { bg: '#fef3c7', border: '#f59e0b', text: '#92400e' },
-  'community-chest': { bg: '#e0e7ff', border: '#6366f1', text: '#3730a3' },
-};
-
-const CARD_ICONS: Record<string, string> = {
-  chance: '?',
-  'community-chest': '✉',
-};
-
-export function OnlineCardModal({
-  card,
-  onClose,
-}: {
-  card: MonopolyCard | null;
-  onClose: () => void;
-}) {
-  if (!card) return null;
-
-  const colors = CARD_COLORS[card.type] ?? { bg: '#e0e7ff', border: '#6366f1', text: '#3730a3' };
-  const icon = CARD_ICONS[card.type] ?? '?';
-  const isPayment = card.action.includes('pay');
-
-  return (
-    <Modal isOpen onClose={onClose} size="sm">
-      <div className="text-center">
-        <div
-          className="mx-auto w-20 h-20 rounded-2xl flex items-center justify-center mb-4 shadow-lg"
-          style={{ backgroundColor: colors.bg, border: `3px solid ${colors.border}` }}
-        >
-          <span className="text-3xl font-black" style={{ color: colors.border }}>
-            {icon}
-          </span>
-        </div>
-
-        <div
-          className="text-xs font-semibold uppercase tracking-wider mb-2"
-          style={{ color: colors.border }}
-        >
-          {card.type === 'chance' ? 'Chance Card' : 'Community Chest'}
-        </div>
-
-        <h3 className="text-xl font-bold text-white mb-3">{card.title}</h3>
-
-        <p className="text-sm text-gray-300 leading-relaxed mb-4">{card.description}</p>
-
-        {card.value !== undefined && card.value !== null && (
-          <div className="mb-4">
-            <span className={`text-lg font-bold ${isPayment ? 'text-red-400' : 'text-green-400'}`}>
-              {isPayment ? '-' : '+'}${card.value}
-            </span>
-          </div>
-        )}
-
-        {card.action === 'go-to-jail' && (
-          <div className="text-lg font-bold text-red-400 mb-4">Go to Jail!</div>
-        )}
-        {card.action === 'advance-to-go' && (
-          <div className="text-lg font-bold text-green-400 mb-4">Advance to GO — Collect $200</div>
-        )}
-        {card.action === 'get-out-of-jail-free' && (
-          <div className="text-lg font-bold text-yellow-400 mb-4">Get Out of Jail Free</div>
-        )}
-
-        <div className="flex justify-end">
-          <button
-            className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg transition"
-            onClick={onClose}
-          >
-            OK
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-export function OnlineBuyModal({
+export function OnlinePropertyCardModal({
   game,
   playerId,
+  tileId,
+  isOpen,
+  onClose,
 }: {
   game: GameState;
   playerId: string | null;
+  tileId: string | null;
+  isOpen: boolean;
+  onClose: () => void;
 }) {
-  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
-  const turn = game.currentTurn;
-  const player = playerId ? game.players.find((p) => p.id === playerId) : null;
-  const active =
-    !!turn && turn.playerId === playerId && turn.phase === 'deciding-buy' && !!player;
-  const decisionKey = active && turn && player
-    ? `${turn.playerId}:${player.position}:${game.logs.length}`
-    : null;
-
-  if (!active || !player) return null;
-
-  const tile = game.tiles[player.position];
-  if (!tile || !isOwnable(tile) || tile.ownerId != null) return null;
-
-  const canAfford = player.money >= tile.price;
-  const isOpen = decisionKey !== dismissedKey;
-
-  function handleDecline() {
-    setDismissedKey(decisionKey);
-    emitEvent('game:decline-property');
-  }
-
-  function handleBuy() {
-    setDismissedKey(decisionKey);
-    emitEvent('game:buy-property');
-  }
+  const tile = tileId ? game.tiles.find((candidate) => candidate.id === tileId) ?? null : null;
+  const currentTurn = game.currentTurn;
 
   return (
-    <Modal isOpen={isOpen} onClose={() => setDismissedKey(decisionKey)} title={`Buy ${tile.name}?`} size="md">
-      <div className="space-y-4">
-        {tile.type === 'property' && (
-          <div
-            className="h-2 -mx-5 -mt-4 mb-2 rounded-t"
-            style={{ backgroundColor: COLOR_MAP[tile.color] ?? '#6b7280' }}
-          />
-        )}
-
-        <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-3">
-          <span className="text-sm text-slate-400">Price</span>
-          <span className="font-mono text-xl font-bold text-emerald-300">${tile.price}</span>
-        </div>
-
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-500">Your cash</span>
-          <span className={`font-mono ${canAfford ? 'text-slate-200' : 'text-red-300'}`}>
-            ${player.money}
-          </span>
-        </div>
-
-        {tile.type === 'property' && (
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <div className="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-2">
-              <span className="text-slate-500">Base rent</span>
-              <span className="font-mono text-slate-200">${tile.rent}</span>
-            </div>
-            <div className="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-2">
-              <span className="text-slate-500">House cost</span>
-              <span className="font-mono text-slate-200">${tile.houseCost}</span>
-            </div>
-          </div>
-        )}
-
-        {tile.type === 'railroad' && (
-          <p className="text-[11px] leading-relaxed text-slate-500">
-            Rent rises with each railroad you own.
-          </p>
-        )}
-
-        {tile.type === 'utility' && (
-          <p className="text-[11px] leading-relaxed text-slate-500">
-            Rent is 4x the dice roll with one utility, 10x with both.
-          </p>
-        )}
-
-        <div className="flex items-center justify-end gap-2 border-t border-white/[0.07] pt-3">
-          <button className="btn-secondary px-4 py-2 text-xs" onClick={handleDecline}>
-            {game.settings.noAuctions ? 'Decline' : 'Send to auction'}
-          </button>
-          <button
-            className="btn-primary px-4 py-2 text-xs"
-            onClick={handleBuy}
-            disabled={!canAfford}
-          >
-            Buy ${tile.price}
-          </button>
-        </div>
-      </div>
-    </Modal>
+    <PropertyCardModal
+      isOpen={isOpen}
+      tile={tile}
+      tiles={game.tiles}
+      players={game.players}
+      viewerPlayerId={playerId}
+      currentTurnPlayerId={currentTurn?.playerId ?? null}
+      phase={currentTurn?.phase ?? null}
+      onClose={onClose}
+      actions={{
+        onBuy: () => emitEvent('game:buy-property'),
+        onDecline: () => emitEvent('game:decline-property'),
+        declineLabel: game.settings.noAuctions ? 'Decline' : 'Send to auction',
+        onBuild: (propertyId) => emitEvent('game:build-house', { propertyId }),
+        onSell: (propertyId) => emitEvent('game:sell-house', { propertyId }),
+        onMortgage: (propertyId) => emitEvent('game:mortgage', { propertyId }),
+        onUnmortgage: (propertyId) => emitEvent('game:unmortgage', { propertyId }),
+      }}
+    />
   );
 }
 
